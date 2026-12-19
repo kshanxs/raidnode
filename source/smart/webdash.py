@@ -12,6 +12,8 @@ import math
 import os
 import secrets
 import threading
+import time
+from collections import OrderedDict
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -20,6 +22,9 @@ from smart import service
 
 _SESSION_COOKIE = 'crb_session'
 _MAX_BODY_BYTES = 1_048_576
+_MAX_SESSIONS = 64
+_LOGIN_MAX_FAILURES = 10
+_LOGIN_WINDOW_S = 60.0
 _lock = threading.Lock()
 _server = {
     'obj': None,
@@ -27,7 +32,8 @@ _server = {
     'password': '',
     'host': '127.0.0.1',
     'port': 0,
-    'sessions': set(),
+    'sessions': OrderedDict(),
+    'login_failures': {},
 }
 
 LOGIN_PAGE = '''<!doctype html><html><head><meta charset="utf-8">
@@ -257,7 +263,10 @@ def _session_valid(token):
 def _issue_session():
     tok = secrets.token_urlsafe(32)
     with _lock:
-        _server['sessions'].add(tok)
+        sessions = _server['sessions']
+        sessions[tok] = True
+        while len(sessions) > _MAX_SESSIONS:
+            sessions.popitem(last=False)
     return tok
 
 
@@ -265,7 +274,30 @@ def _revoke_session(token):
     if not token:
         return
     with _lock:
-        _server['sessions'].discard(token)
+        _server['sessions'].pop(token, None)
+
+
+def _login_rate_limited(client_ip):
+    now = time.monotonic()
+    cutoff = now - _LOGIN_WINDOW_S
+    with _lock:
+        recent = [ts for ts in _server['login_failures'].get(client_ip, ()) if ts > cutoff]
+        _server['login_failures'][client_ip] = recent
+        return len(recent) >= _LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(client_ip):
+    now = time.monotonic()
+    cutoff = now - _LOGIN_WINDOW_S
+    with _lock:
+        recent = [ts for ts in _server['login_failures'].get(client_ip, ()) if ts > cutoff]
+        recent.append(now)
+        _server['login_failures'][client_ip] = recent
+
+
+def _clear_login_failures(client_ip):
+    with _lock:
+        _server['login_failures'].pop(client_ip, None)
 
 
 _LOOPBACK_HOSTS = frozenset({'127.0.0.1', 'localhost', '::1'})
@@ -355,6 +387,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        if ctype.startswith('text/html'):
+            self.send_header(
+                'Content-Security-Policy',
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+            )
         for k, v in (headers or ()):
             self.send_header(k, v)
         self.end_headers()
@@ -422,6 +463,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(403, {'error': 'Query-string authentication is disabled.'})
 
         if method == 'POST' and path == '/api/login':
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if _login_rate_limited(client_ip):
+                return self._send_json(429, {'error': 'Too many login attempts; try again later'})
             try:
                 data = self._read_json_body(optional=False, require_json_ct=True)
             except _UnsupportedMediaType as e:
@@ -432,7 +476,9 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(given, str):
                 return self._send_json(400, {'error': 'Password must be a string'})
             if password and not hmac.compare_digest(given.encode('utf-8'), password.encode('utf-8')):
+                _record_login_failure(client_ip)
                 return self._send_json(403, {'error': 'Invalid password'})
+            _clear_login_failures(client_ip)
             tok = _issue_session()
             cookie = f'{_SESSION_COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/'
             return self._send_json(200, {'ok': True}, headers=[('Set-Cookie', cookie)])
@@ -541,6 +587,7 @@ def stop():
         _server['password'] = ''
         _server['port'] = 0
         _server['sessions'].clear()
+        _server['login_failures'].clear()
     if srv is not None:
         if th is not None and threading.current_thread() is th:
             threading.Thread(target=lambda: (srv.shutdown(), srv.server_close()), daemon=True).start()
@@ -580,6 +627,7 @@ def restart(cfg, force=False):
         _server['host'] = host
         _server['port'] = actual_port
         _server['sessions'].clear()
+        _server['login_failures'].clear()
         _server['obj'] = srv
         _server['thread'] = th
     th.start()
