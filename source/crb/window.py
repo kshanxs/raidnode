@@ -28,8 +28,9 @@ from crb.widgets import (Card, Choice, Segmented, SettingRow, StatTile, StatusPi
 LOGO_PATH = os.path.join(os.path.dirname(__file__), 'assets', 'logo.svg')
 
 class _SmartBridge(QObject):
-    """Carries start/stop/pause requests from the remote-control threads to the GUI thread."""
+    """Carries start/stop/pause and setting updates from the remote-control threads to the GUI thread."""
     action = Signal(str)
+    setting_changed = Signal(str)
 
 
 NAV = [
@@ -1079,14 +1080,32 @@ class MainWindow(QMainWindow):
     def _smart_init(self):
         """Give the remote controls (Telegram, web page) the same powers as the buttons."""
         from smart import service
+        self._store_lock = threading.Lock()
         self._smart_bridge = _SmartBridge(self)
         self._smart_bridge.action.connect(self._smart_action)      # runs on the GUI thread
+        self._smart_bridge.setting_changed.connect(self._smart_setting_changed)
         ctl = service.controller
         for name in ('start', 'stop', 'pause', 'resume'):
             setattr(ctl, name, lambda n=name: self._smart_bridge.action.emit(n))
-        ctl.get_cfg = self.store.load
+        ctl.get_cfg = self._smart_get_cfg
+        ctl.set_setting = self._smart_set_setting
         ctl.is_running = self.worker.isRunning
         self._smart_services(self.store.load(), None)
+
+    def _smart_get_cfg(self):
+        with self._store_lock:
+            return self.store.load()
+
+    def _smart_set_setting(self, key, value):
+        with self._store_lock:
+            stored = self.store.set(key, value)
+        self._smart_bridge.setting_changed.emit(key)
+        return stored
+
+    def _smart_setting_changed(self, key):
+        self.reload_values()
+        if key.startswith(('SMART_TELEGRAM_', 'SMART_DISCORD_WEBHOOK')):
+            self._smart_services(self.store.load(), key)
 
     def _smart_services(self, cfg, key):
         from smart import remote, webdash

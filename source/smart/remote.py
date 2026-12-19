@@ -12,10 +12,17 @@
 #
 # Discord: paste a channel webhook address (Channel settings > Integrations > Webhooks) to get the
 # attack messages there. A webhook can only receive messages, so the commands stay in Telegram.
+import re
 import threading
 import time
+import urllib.error
+import urllib.request
+from urllib.parse import urlparse
 
-import requests
+try:
+    import requests
+except ImportError:
+    requests = None
 
 from smart import service
 
@@ -193,6 +200,43 @@ def notify_bb_battle(cfg, number, total):
         notify(f'Builder Base battle {number}/{total} done.')
 
 
+def send_ntfy(cfg, title, body, png_bytes=None) -> bool:
+    """Push a notification (and optional PNG screenshot) to an ntfy.sh topic URL."""
+    cfg = cfg or {}
+    if not cfg.get('SMART_NTFY_ENABLED'):
+        return False
+    url = str(cfg.get('SMART_NTFY_URL', '') or '').strip()
+    if not url:
+        return False
+    parsed = urlparse(url)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        _log('The ntfy URL must start with https:// or http://')
+        return False
+    clean_title = re.sub(r'[\r\n]+', ' ', str(title or '')).strip()[:200]
+    if png_bytes:
+        headers = {'Filename': 'screen.png', 'Content-Type': 'image/png'}
+        if clean_title:
+            headers['Title'] = clean_title
+        clean_body = re.sub(r'[\r\n]+', ' ', str(body or '')).strip()[:1000]
+        if clean_body:
+            headers['Message'] = clean_body
+        payload = bytes(png_bytes)
+    else:
+        headers = {'Title': clean_title} if clean_title else {}
+        payload = str(body or '').encode('utf-8')
+    req = urllib.request.Request(url, data=payload, headers=headers, method='POST')
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            status = getattr(resp, 'status', 200)
+            if status >= 300:
+                _log(f'ntfy refused the message (HTTP {status})')
+                return False
+            return True
+    except Exception as e:
+        _log(f'could not reach ntfy: {e}')
+        return False
+
+
 def notify_attack(cfg, entry):
     text = (f"Attack done: {entry['stars']} star(s), {entry['gold']:,} gold, {entry['elixir']:,} elixir, "
             f"{entry['dark']:,} dark ({entry.get('strategy') or '?'}).")
@@ -200,3 +244,5 @@ def notify_attack(cfg, entry):
         notify(text)
     if (cfg or {}).get('SMART_DISCORD_NOTIFY_ATTACKS'):
         threading.Thread(target=discord_send, args=(cfg, text), daemon=True).start()
+    if (cfg or {}).get('SMART_NTFY_ENABLED'):
+        threading.Thread(target=send_ntfy, args=(cfg, 'Attack done', text), daemon=True).start()
