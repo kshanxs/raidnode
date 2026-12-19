@@ -10,9 +10,61 @@ import cv2
 import numpy as np
 from utils.runtime_paths import resolve_resource_path, resolve_writable_path
 
+from collections.abc import Mapping
+
 EMULATOR_HOST = '127.0.0.1'
 ADB_PORT = '5556'
 EMULATOR_NAME = 'bluestacks'
+EMULATOR_TRANSPORT = 'adb'
+_DEFAULT_ADB_TRANSPORT = None
+_ACTIVE_TRANSPORT = None
+
+
+def get_adb_transport():
+    global _DEFAULT_ADB_TRANSPORT
+    if _DEFAULT_ADB_TRANSPORT is None:
+        from transport.adb_transport import AdbTransport
+        _DEFAULT_ADB_TRANSPORT = AdbTransport(
+            lambda: _raw_screenshot(),
+            lambda x, y: _raw_tap(x, y),
+            lambda x1, y1, x2, y2, duration=300: _raw_swipe(x1, y1, x2, y2, duration),
+        )
+    return _DEFAULT_ADB_TRANSPORT
+
+
+def get_active_transport():
+    if _ACTIVE_TRANSPORT is not None:
+        return _ACTIVE_TRANSPORT
+    return get_adb_transport()
+
+
+def set_transport(transport):
+    global _ACTIVE_TRANSPORT
+    previous = _ACTIVE_TRANSPORT
+    _ACTIVE_TRANSPORT = transport
+    if previous is not None and previous is not transport and previous is not _DEFAULT_ADB_TRANSPORT:
+        try:
+            previous.close()
+        except Exception:
+            pass
+    return get_active_transport()
+
+
+def configure_transport(cfg=None):
+    global EMULATOR_TRANSPORT
+    from transport import get_transport
+    if isinstance(cfg, Mapping):
+        raw = cfg.get('EMULATOR_TRANSPORT', EMULATOR_TRANSPORT)
+        EMULATOR_TRANSPORT = raw.strip().lower() if isinstance(raw, str) and raw.strip() else 'adb'
+    effective_cfg = dict(cfg) if isinstance(cfg, Mapping) else {'EMULATOR_TRANSPORT': EMULATOR_TRANSPORT}
+    effective_cfg.setdefault('EMULATOR_TRANSPORT', EMULATOR_TRANSPORT)
+    transport = get_transport(
+        effective_cfg,
+        adb_transport=get_adb_transport(),
+        serial=get_active_target(),
+        adb_path=_resolve_adb_path() or 'adb',
+    )
+    return set_transport(transport)
 
 
 def set_host(host):
@@ -378,7 +430,7 @@ def _capture(adb_path):
         return b''
 
 
-def screenshot():
+def _raw_screenshot():
     global _CACHED_TARGET
     check_stop()
     ensure_connected()
@@ -409,6 +461,11 @@ def screenshot():
     if img is None:
         raise DeviceLostError(f'{get_target_addr()} keeps returning unreadable screenshots (emulator frozen?)')
     return img
+
+
+def screenshot():
+    check_stop()
+    return get_active_transport().capture()
 
 
 def recorded_frame(seconds=1):
@@ -615,26 +672,37 @@ def ensure_connected():
                           f'(last state={state}, seen: {seen})')
 
 
+def _raw_tap(x, y):
+    _input(['shell', 'input', 'tap', str(x), str(y)])
+
+
+def _raw_swipe(x1, y1, x2, y2, duration=300):
+    _input(['shell', 'input', 'swipe', str(x1), str(y1), str(x2), str(y2), str(duration)])
+
+
 def tap(x, y):
+    check_stop()
     if DEBUG_TAPS and DEBUG_VISION:
         debug_tap_overlay(DEBUG_VISION, x, y)
     jx = x + random.randint(-5, 5)
     jy = y + random.randint(-2, 2)
-    _input(['shell', 'input', 'tap', str(jx), str(jy)])
+    get_active_transport().tap(jx, jy)
 
 
 def tap_small(x, y):
+    check_stop()
     if DEBUG_TAPS and DEBUG_VISION:
         debug_tap_overlay(DEBUG_VISION, x, y)
     jx = x + random.randint(-2, 2)
     jy = y + random.randint(-2, 2)
-    _input(['shell', 'input', 'tap', str(jx), str(jy)])
+    get_active_transport().tap(jx, jy)
 
 
 def tap_raw(x, y):
+    check_stop()
     if DEBUG_TAPS and DEBUG_VISION:
         debug_tap_overlay(DEBUG_VISION, x, y)
-    _input(['shell', 'input', 'tap', str(x), str(y)])
+    get_active_transport().tap(x, y)
 
 
 def back():
@@ -644,12 +712,21 @@ def back():
 
 
 def swipe(x1, y1, x2, y2, duration=300):
-    _input(['shell', 'input', 'swipe', str(x1), str(y1), str(x2), str(y2), str(duration)])
+    check_stop()
+    get_active_transport().swipe(x1, y1, x2, y2, duration)
 
 
 def tap_batch_small(coords):
     points = coords
     if not points:
+        return None
+    transport = get_active_transport()
+    if getattr(transport, 'name', 'adb') != 'adb':
+        check_stop()
+        for x, y in points:
+            jx = x + random.randint(-2, 2)
+            jy = y + random.randint(-2, 2)
+            transport.tap(jx, jy)
         return None
     adb_path = _get_cached_adb_path()
     target = _get_cached_target()
