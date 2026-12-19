@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main, homelab-improvements]
+  pull_request:
+    branches: [main, homelab-improvements]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Run ruff on tests, tools, and new modules
+        run: uv run --with ruff ruff check tests tools
+      - name: Run pytest
+        run: uv run --with pytest --with numpy --with opencv-python-headless pytest -v
