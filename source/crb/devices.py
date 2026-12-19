@@ -67,3 +67,70 @@ def scan(adb_path):
         if state == 'offline' and ':' in serial:
             _run([adb_path, 'disconnect', serial], timeout=3)
     return [f for f in found if '(offline)' not in f[1]]
+
+
+# ---------------------------------------------------------------- resolution / DPI checks
+# RaidNode's templates and fixed points are drawn for this screen.
+EXPECTED_WIDTH, EXPECTED_HEIGHT, EXPECTED_DPI = 1600, 900, 300
+
+
+def _wm_value(text, kind):
+    """{'override': str, 'physical': str} from `wm size` / `wm density` output."""
+    found = {}
+    for line in (text or '').splitlines():
+        label, sep, value = line.partition(':')
+        if not sep:
+            continue
+        label = label.strip().lower()
+        for prefix in ('override', 'physical'):
+            if label == f'{prefix} {kind}':
+                found[prefix] = value.strip()
+    return found.get('override') or found.get('physical')
+
+
+def parse_wm_output(size_out, density_out):
+    """{'width', 'height', 'dpi'} from `adb shell wm size` and `wm density` output.
+
+    An override (set by `wm size 1600x900`) wins over the physical value. Anything missing or
+    unreadable is None.
+    """
+    width = height = dpi = None
+    size = _wm_value(size_out, 'size')
+    if size:
+        w, sep, h = size.lower().partition('x')
+        if sep and w.strip().isdigit() and h.strip().isdigit():
+            width, height = int(w), int(h)
+    density = _wm_value(density_out, 'density')
+    if density and density.isdigit():
+        dpi = int(density)
+    return {'width': width, 'height': height, 'dpi': dpi}
+
+
+def check_compatibility(width, height, dpi, expected_w=EXPECTED_WIDTH, expected_h=EXPECTED_HEIGHT,
+                        expected_dpi=EXPECTED_DPI):
+    """Human-readable warnings when the screen does not match what RaidNode expects."""
+    warnings = []
+    if width is not None and height is not None and (width, height) != (expected_w, expected_h):
+        warnings.append(f'Screen is {width}x{height}; RaidNode expects {expected_w}x{expected_h}. '
+                        f'Set the emulator resolution to {expected_w}x{expected_h} '
+                        f'(or run: adb shell wm size {expected_w}x{expected_h}).')
+    if dpi is not None and dpi != expected_dpi:
+        warnings.append(f'Screen density is {dpi} DPI; RaidNode expects {expected_dpi} DPI. '
+                        f'Set the emulator DPI to {expected_dpi} (or run: adb shell wm density {expected_dpi}).')
+    return warnings
+
+
+def probe_device(adb_path, serial):
+    """Read one device's resolution and DPI over adb and check them. Never raises."""
+    result = {'serial': serial, 'width': None, 'height': None, 'dpi': None, 'warnings': []}
+    try:
+        size_out = _run([adb_path, '-s', serial, 'shell', 'wm', 'size'])
+        density_out = _run([adb_path, '-s', serial, 'shell', 'wm', 'density'])
+        result.update(parse_wm_output(size_out, density_out))
+        if result['width'] is None and result['dpi'] is None:
+            result['warnings'].append(f'Could not read the screen size or DPI of {serial}; is it connected?')
+        else:
+            result['warnings'] += check_compatibility(result['width'], result['height'], result['dpi'])
+    except Exception as e:  # diagnostics must never take the app down
+        result['warnings'].append(f'Could not probe {serial}: {e}')
+    return result

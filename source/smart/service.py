@@ -2,10 +2,14 @@
 #
 # The window registers a Controller; remote.py and webdash.py only ever talk to this object, so
 # they have exactly the same powers as the buttons in the app: start, pause, resume, stop, look.
+import importlib
+import json
 import math
+import platform
 import time
 
 SECRET_KEYS = ('SMART_WEB_PASSWORD', 'SMART_TELEGRAM_TOKEN', 'SMART_DISCORD_WEBHOOK', 'SMART_NTFY_URL')
+REDACTED = '<redacted>'
 
 
 class BotRunningError(RuntimeError):
@@ -197,7 +201,117 @@ def status():
         out.update(attacks=stats.total_attacks, gold=stats.gold_gained, elixir=stats.elixir_gained,
                    dark=stats.dark_gained, elapsed=stats.elapsed_hhmmss(),
                    stars=[stats.stars_0, stats.stars_1, stats.stars_2, stats.stars_3])
+    schedule = _schedule_status()
+    if schedule is not None:
+        out['schedule'] = schedule
+    out['instances'] = _instances()
     return out
+
+
+def _schedule_status():
+    """scheduler.status(cfg) as plain JSON data, or None when the scheduler has no status to give."""
+    try:
+        import scheduler
+        fn = getattr(scheduler, 'status', None)
+        if not callable(fn):
+            return None
+        result = fn(cfg())
+        return None if result is None else json.loads(json.dumps(result, default=str))
+    except Exception:
+        return None
+
+
+def _instances():
+    """The farm instances listed in the settings and whether this app started each one (spawns nothing)."""
+    try:
+        from smart import farm
+        out = []
+        for name, port in farm.parse((cfg() or {}).get('SMART_FARM_INSTANCES', '')):
+            proc = farm._procs.get(name)
+            running = proc is not None and proc.poll() is None
+            out.append({'name': name, 'port': int(port), 'running': running,
+                        'pid': proc.pid if running else None})
+        return out
+    except Exception:
+        return []
+
+
+def hourly_loot(hours=24):
+    """Attacks and loot per hour for the dashboard chart, oldest hour first."""
+    try:
+        from smart import ledger
+        return ledger.hourly_summary(hours=hours)
+    except Exception:
+        return []
+
+
+def _secret_values(settings):
+    values = {str(settings.get(k) or '').strip() for k in SECRET_KEYS}
+    return sorted((v for v in values if len(v) >= 4), key=len, reverse=True)
+
+
+def _scrub(value, secret_values):
+    """Copy of `value` with secret settings and every secret string replaced, at any depth."""
+    if isinstance(value, str):
+        for secret in secret_values:
+            value = value.replace(secret, REDACTED)
+        return value
+    if isinstance(value, dict):
+        return {_scrub(str(k), secret_values): REDACTED if k in SECRET_KEYS else _scrub(v, secret_values)
+                for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrub(v, secret_values) for v in value]
+    return value
+
+
+def _diagnostics_bundle_builder():
+    for name in ('smart.diagnostics', 'diagnostics'):
+        try:
+            fn = getattr(importlib.import_module(name), 'build_support_bundle', None)
+        except Exception:
+            continue
+        if callable(fn):
+            return fn
+    return None
+
+
+def support_bundle():
+    """Settings, status, recent log and ledger summary for a bug report, with every secret redacted."""
+    try:
+        settings = get_settings(mask_secrets=False)
+    except Exception:
+        settings = {}
+    try:
+        current = status()
+    except Exception:
+        current = {}
+    try:
+        from smart import ledger
+        ledger_text = ledger.summary_text()
+    except Exception:
+        ledger_text = ''
+    logs = log_tail(200)
+
+    bundle = None
+    build = _diagnostics_bundle_builder()
+    if build is not None:
+        try:
+            bundle = build(settings=settings, status=current, log_tail=logs, ledger_summary=ledger_text,
+                           secret_keys=SECRET_KEYS)
+        except Exception:
+            bundle = None
+    if not isinstance(bundle, dict):
+        bundle = {
+            'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'),
+            'platform': platform.platform(),
+            'python': platform.python_version(),
+            'settings': settings,
+            'status': current,
+            'log_tail': logs,
+            'ledger_summary': ledger_text,
+        }
+    # Whoever built it, no secret value leaves this function.
+    return _scrub(json.loads(json.dumps(bundle, default=str)), _secret_values(settings))
 
 
 def status_text():

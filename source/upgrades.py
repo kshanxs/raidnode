@@ -359,13 +359,27 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
     return started
 
 
+def effective_free_builders(free, cfg, kind='builders'):
+    """Builders an auto upgrade may take: `free` less the ones kept free (AUTO_UPGRADE_KEEP_BUILDERS,
+    or BB_KEEP_BUILDERS for 'bb_builders', GitHub issue 4). With AUTO_UPGRADE_PRIORITY 'walls' or
+    'heroes' the home village always keeps the last builder for that target. None stays None (the
+    counter was unreadable)."""
+    if free is None:
+        return None
+    cfg = cfg or {}
+    key = 'BB_KEEP_BUILDERS' if kind == 'bb_builders' else 'AUTO_UPGRADE_KEEP_BUILDERS'
+    reserve = max(0, int(cfg.get(key, 0) or 0))
+    priority = str(cfg.get('AUTO_UPGRADE_PRIORITY', 'none') or 'none').strip().lower()
+    if kind == 'builders' and priority in ('walls', 'heroes'):
+        reserve = max(reserve, 1)
+    return max(0, int(free) - reserve)
+
+
 def run_bb(vision, cfg, dry_run=False):
     """Builder Base upgrades (call while on the Builder Base)."""
     total = 0
     if due(cfg, 'bb_builders'):
-        free = vision.read_builders_free()
-        reserve = int(cfg.get('BB_KEEP_BUILDERS', 0) or 0)       # GitHub issue 4: keep some free
-        free = None if free is None else max(0, free - reserve)
+        free = effective_free_builders(vision.read_builders_free(), cfg, 'bb_builders')
         if free:
             total += run_tab(vision, cfg, 'bb_builders', free, dry_run)
         else:
@@ -395,9 +409,7 @@ def run(vision, cfg, dry_run=False):
     total = 0
     planner.note_home_screen(cfg, vision)
     if due(cfg, 'builders'):
-        free = vision.read_builders_free()
-        reserve = int(cfg.get('AUTO_UPGRADE_KEEP_BUILDERS', 0) or 0)
-        free = None if free is None else max(0, free - reserve)
+        free = effective_free_builders(vision.read_builders_free(), cfg, 'builders')
         if free:
             total += run_tab(vision, cfg, 'builders', free, dry_run)
         else:

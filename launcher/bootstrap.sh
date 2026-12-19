@@ -5,7 +5,7 @@
 # requirements.txt into .crb/ next to this app, plus Google's adb if none is found. Nothing is
 # installed system-wide. Later runs start the app right away.
 #
-#   ./Start\ Clash\ Rekt\ Bot.command [--autostart] [--classic] [--repair]
+#   ./start-raidnode.sh [--autostart] [--classic] [--headless] [--repair] [--no-launch]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,22 +21,24 @@ fail() {
   printf '\n  \033[31mSetup failed: %s\033[0m\n' "$*"
   say 'Check your internet connection and start RaidNode again (or run it with --repair).'
   say 'See Troubleshooting in README.md.'
-  read -r -p '  Press Enter to close ' _ || true
+  if [ -t 0 ]; then read -r -p '  Press Enter to close ' _ || true; fi   # never block a server or a pipe
   exit 1
 }
 
 REPAIR=0
 NOLAUNCH=0
+HEADLESS=0
 ARGS=()
 for a in "$@"; do
   case "$a" in
     --repair) REPAIR=1 ;;
     --no-launch) NOLAUNCH=1 ;;
+    --headless) HEADLESS=1; ARGS+=("$a") ;;   # passed on to the app too
     *) ARGS+=("$a") ;;
   esac
 done
 
-printf '\n  \033[1mCLASH \033[31mREKT \033[33mBOT\033[0m\n\n'
+printf '\n  \033[1mRAID\033[33mNODE\033[0m\n\n'
 
 case "$(uname -s)" in
   Darwin) UV_OS=apple-darwin; PT_OS=darwin ;;
@@ -57,7 +59,10 @@ NEED=$REPAIR
 [ -x "$PY" ] || NEED=1
 [ "$NEED" = 1 ] || [ "$(cat "$STAMP" 2>/dev/null)" = "$HASH" ] || NEED=1
 if [ "$NEED" = 0 ]; then
-  "$PY" -c "import PySide6.QtWidgets, cv2, uiautomator2" 2>/dev/null || NEED=1
+  # A headless server needs no Qt, and Qt's widgets fail to load there without its system libraries.
+  PROBE="import cv2, uiautomator2"
+  [ "$HEADLESS" = 1 ] || PROBE="import PySide6.QtWidgets, cv2, uiautomator2"
+  "$PY" -c "$PROBE" 2>/dev/null || NEED=1
 fi
 if [ "$NEED" = 1 ]; then
   say 'First-time setup: downloading Python and the bot libraries (one time, a few minutes)...'

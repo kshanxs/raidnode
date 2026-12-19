@@ -176,12 +176,44 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:po
 pre{background:var(--deep);border:1px solid var(--line);padding:16px;border-radius:12px;
   white-space:pre-wrap;overflow-wrap:anywhere;font:400 12px/1.6 var(--mono);color:var(--text-2);
   max-height:600px;overflow:auto;margin:0}
+[hidden]{display:none!important}
+.meta-line{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text-3);font-family:var(--mono);
+  font-variant-numeric:tabular-nums;margin:0 0 16px}
+.meta-line b{font-weight:500;color:var(--text-2)}
+.card-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
+.card-head .sec-title{margin:0 0 4px}
+.readout{font-size:12px;color:var(--text-3);font-family:var(--mono);font-variant-numeric:tabular-nums;min-height:18px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--deep)}
+.seg button{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;box-shadow:none;
+  color:var(--text-2);font-size:12px}
+.seg button:hover:not(:disabled){background:var(--surface);color:var(--text)}
+.seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover:not(:disabled){background:var(--raised);
+  color:var(--text);font-weight:500}
+#hourlySvg{display:block;width:100%;height:160px}
+#hourlySvg .bar{fill:var(--text-3)}#hourlySvg .bar.hot{fill:var(--text)}
+#hourlySvg .axis{stroke:var(--line-strong);stroke-width:1}#hourlySvg .grid{stroke:var(--line);stroke-width:1}
+#hourlySvg .tick{fill:var(--text-3);font:400 10px var(--mono);font-variant-numeric:tabular-nums}
+#hourlySvg .empty{fill:var(--text-3);font-size:12px}
+#hourlySvg .hit{fill:transparent}
+.inst{display:grid;grid-template-columns:minmax(0,1fr) auto auto 88px;gap:4px 16px;align-items:center;
+  padding:8px 0;font-size:13px}
+.inst+.inst{border-top:1px solid var(--line)}
+.inst-name{overflow-wrap:anywhere}
+.mono{font-family:var(--mono);font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)}
+.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer;white-space:nowrap}
+a.btn-link{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);
+  color:var(--text-2);font-size:13px;text-decoration:none;
+  transition:background-color 150ms var(--ease),color 150ms var(--ease)}
+a.btn-link:hover{background:var(--surface);color:var(--text)}
+a.btn-link:focus-visible{outline:2px solid var(--text-2);outline-offset:2px}
 @media(max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){
   .shell{padding:0 16px 24px}
   .setting{grid-template-columns:1fr}
   input[type=text],input[type=number],input[type=password],select{width:100%;min-width:0}
   .state-pill{margin-left:0}
+  .inst{grid-template-columns:minmax(0,1fr) auto}
 }
 </style></head><body><div class="shell">
 <header>
@@ -206,11 +238,27 @@ pre{background:var(--deep);border:1px solid var(--line);padding:16px;border-radi
     </div>
     <p class="summary-text" id="status">Connecting to node</p>
   </div>
+  <div class="meta-line" id="schedInfo" hidden></div>
   <div class="stats">
     <div class="stat"><div class="stat-label">Attacks</div><div class="stat-val" id="stAttacks">—</div><div class="stat-meta" id="stElapsed">Session 00:00:00</div></div>
     <div class="stat"><div class="stat-label">Gold gained</div><div class="stat-val" id="stGold">—</div><div class="stat-meta">This session</div></div>
     <div class="stat"><div class="stat-label">Elixir gained</div><div class="stat-val" id="stElixir">—</div><div class="stat-meta">This session</div></div>
     <div class="stat"><div class="stat-label">Dark gained</div><div class="stat-val" id="stDark">—</div><div class="stat-meta">This session</div></div>
+  </div>
+  <div class="card" id="hourlyCard">
+    <div class="card-head">
+      <div><div class="sec-title">Hourly loot · 24h</div><div class="readout" id="hourlyReadout">Loading</div></div>
+      <div class="seg" role="group" aria-label="Resource">
+        <button data-res="gold" aria-pressed="true" onclick="setRes('gold')">Gold</button>
+        <button data-res="elixir" aria-pressed="false" onclick="setRes('elixir')">Elixir</button>
+        <button data-res="dark" aria-pressed="false" onclick="setRes('dark')">Dark</button>
+      </div>
+    </div>
+    <svg id="hourlySvg" role="img" aria-label="Loot won per hour over the last 24 hours"></svg>
+  </div>
+  <div class="card" id="instancesCard" hidden>
+    <div class="card-head"><div class="sec-title">Instances</div><span class="mono" id="instancesSummary"></span></div>
+    <div id="instancesList"></div>
   </div>
   <div class="viewport">
     <div class="viewport-bar"><span>Live feed · 1600×900</span><span id="feedTs">Waiting for frame</span></div>
@@ -230,21 +278,135 @@ pre{background:var(--deep);border:1px solid var(--line);padding:16px;border-radi
 </section>
 <section id="tab-logs" class="panel">
   <div class="toolbar">
-    <span class="summary-text">Latest 80 lines from the active session log</span>
-    <button class="quiet" onclick="refreshLog()">Refresh</button>
+    <div class="btn-group" style="flex:1;min-width:0">
+      <input type="text" id="logSearch" placeholder="Search logs" aria-label="Search logs" oninput="renderLog()" style="flex:1;max-width:320px">
+      <select id="logLevel" aria-label="Severity" onchange="renderLog()" style="min-width:120px">
+        <option value="all">All</option><option value="info">Info</option>
+        <option value="warn">Warn</option><option value="error">Error</option>
+      </select>
+      <label class="check"><input type="checkbox" id="logFollow" onchange="setFollow(this.checked)">Follow logs</label>
+    </div>
+    <div class="btn-group">
+      <button class="quiet" onclick="refreshLog()">Refresh</button>
+      <a class="btn-link" id="supportLink" href="/api/support.json" download="raidnode-support.json">Export support bundle</a>
+    </div>
   </div>
+  <div class="meta-line" id="logMeta">Latest 300 lines from the active session log</div>
   <pre id="log"></pre>
 </section>
 </div>
 <script>
 let catalog=null,settings={},dirty={},running=false;
+let activeTab='control',rawLogText='',hourly=[],hourlyRes='gold',follow=true;
+try{follow=localStorage.getItem('rn_follow_logs')!=='0';}catch(_){}
 const fmt=n=>typeof n==='number'?n.toLocaleString():'—';
 function showTab(name){
+  activeTab=name;
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name));
   if(name==='settings'&&!catalog)loadSettings();
   if(name==='logs')refreshLog();
+  if(name==='control')refreshHourly();
 }
+function fmtDur(sec){
+  sec=Math.max(0,Math.round(Number(sec)||0));
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60,pad=n=>String(n).padStart(2,'0');
+  return h?h+'h '+pad(m)+'m':m?m+'m '+pad(s)+'s':s+'s';
+}
+function firstNum(o,keys){
+  for(const k of keys){const v=o[k];if(typeof v==='number'&&isFinite(v))return v;}
+  return null;
+}
+function renderSchedule(sc){
+  const el=document.getElementById('schedInfo');
+  if(!sc||typeof sc!=='object'){el.hidden=true;return;}
+  const m=String(sc.mode||sc.state||'').toLowerCase().replace(/[\\s-]+/g,'_');
+  const mode=m==='break'||m==='on_break'?'Break':(m.startsWith('off')||m==='inactive')?'Off hours':'Active';
+  const left=firstNum(sc,['seconds_left','next_change_in','countdown_seconds','next_change_seconds']);
+  const up=firstNum(sc,['uptime_seconds','uptime']);
+  const b=document.createElement('b');b.textContent=mode;
+  const parts=[b];
+  if(left!==null)parts.push((mode==='Active'?'Pauses in ':mode==='Break'?'Resumes in ':'Starts in ')+fmtDur(left));
+  if(up!==null)parts.push('Uptime '+fmtDur(up));
+  el.replaceChildren(...parts.map(p=>{const s=document.createElement('span');s.append(p);return s;}));
+  el.hidden=false;
+}
+function renderInstances(list){
+  const card=document.getElementById('instancesCard'),wrap=document.getElementById('instancesList');
+  if(!Array.isArray(list)||!list.length){card.hidden=true;return;}
+  let up=0;
+  wrap.replaceChildren(...list.map(it=>{
+    const cell=(cls,text)=>{const e=document.createElement('span');e.className=cls;e.textContent=text;return e;};
+    const dot=cell('dot'+(it.running?' running':''),'');
+    const badge=cell('badge','');badge.append(dot,it.running?'Running':'Stopped');
+    if(it.running)up++;
+    const row=document.createElement('div');row.className='inst';
+    row.append(cell('inst-name',String(it.name??'')),cell('mono','Port '+String(it.port??'—')),badge,
+      cell('mono',it.pid!=null?'PID '+String(it.pid):'—'));
+    return row;
+  }));
+  document.getElementById('instancesSummary').textContent=up+' of '+list.length+' running';
+  card.hidden=false;
+}
+const SVGNS='http://www.w3.org/2000/svg';
+function svgEl(tag,attrs,text){
+  const e=document.createElementNS(SVGNS,tag);
+  for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,String(v));
+  if(text!=null)e.textContent=text;
+  return e;
+}
+const shortNum=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e3?Math.round(n/1e3)+'k':String(n);
+async function refreshHourly(){
+  try{const r=await api('/api/hourly?hours=24');if(r.ok){hourly=await r.json();drawHourly();}}catch(_){}
+}
+function setRes(res){
+  hourlyRes=res;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.res===res)));
+  drawHourly();
+}
+function drawHourly(){
+  const svg=document.getElementById('hourlySvg'),readout=document.getElementById('hourlyReadout');
+  const rows=Array.isArray(hourly)?hourly:[],res=hourlyRes;
+  const W=Math.max(240,Math.round(svg.getBoundingClientRect().width)||720),H=160,top=16,base=H-20;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.replaceChildren(svgEl('line',{x1:0,x2:W,y1:base+0.5,y2:base+0.5,class:'axis'}));
+  const vals=rows.map(r=>Math.max(0,Number(r[res])||0));
+  const attacks=rows.reduce((a,r)=>a+(Number(r.attacks)||0),0),total=vals.reduce((a,v)=>a+v,0);
+  const summary=attacks?fmt(total)+' '+res+' · '+fmt(attacks)+' attack'+(attacks===1?'':'s')
+    :'No attacks in the last 24 hours';
+  readout.textContent=summary;
+  if(!attacks){
+    svg.appendChild(svgEl('text',{x:W/2,y:base/2+top/2,'text-anchor':'middle',class:'empty'},'No attacks yet'));
+    return;
+  }
+  const max=Math.max(...vals,1),n=rows.length,slot=W/n,bw=Math.max(1,slot-2);
+  svg.append(svgEl('line',{x1:0,x2:W,y1:top+0.5,y2:top+0.5,class:'grid'}),
+    svgEl('text',{x:0,y:top-6,class:'tick'},shortNum(max)+' '+res));
+  rows.forEach((r,i)=>{
+    const x=i*slot+1,v=vals[i];
+    let h=Math.round(v/max*(base-top));
+    if(v>0&&h<2)h=2;
+    let bar=null;
+    if(h>0){
+      const y=base-h,rad=Math.min(4,bw/2,h);
+      bar=svgEl('path',{class:'bar',d:'M'+x+','+base+'V'+(y+rad)+'Q'+x+','+y+' '+(x+rad)+','+y
+        +'H'+(x+bw-rad)+'Q'+(x+bw)+','+y+' '+(x+bw)+','+(y+rad)+'V'+base+'Z'});
+      svg.appendChild(bar);
+    }
+    const detail=r.hour+' · '+fmt(v)+' '+res+' · '+fmt(Number(r.attacks)||0)+' attack'+(r.attacks===1?'':'s');
+    const hit=svgEl('rect',{class:'hit',x:i*slot,y:0,width:slot,height:base});
+    hit.appendChild(svgEl('title',{},detail));
+    hit.addEventListener('mouseenter',()=>{if(bar)bar.classList.add('hot');readout.textContent=detail;});
+    hit.addEventListener('mouseleave',()=>{if(bar)bar.classList.remove('hot');readout.textContent=summary;});
+    svg.appendChild(hit);
+    if((n-1-i)%6===0){
+      const anchor=i===n-1?'end':i===0?'start':'middle',tx=anchor==='end'?W:anchor==='start'?0:x+bw/2;
+      svg.appendChild(svgEl('text',{x:tx,y:H-4,'text-anchor':anchor,class:'tick'},r.hour));
+    }
+  });
+}
+let resizeTimer=0;
+window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(drawHourly,150);});
 async function api(p,opts){
   const r=await fetch(p,Object.assign({credentials:'same-origin'},opts||{}));
   if(r.status===403){location.reload();throw new Error('Auth required');}
@@ -269,10 +431,31 @@ async function refresh(){
     const saveBtn=document.getElementById('saveBtn');if(saveBtn)saveBtn.disabled=running;
     document.getElementById('shot').src='/api/screenshot.png?_='+Date.now();
     document.getElementById('feedTs').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    renderSchedule(s.schedule);
+    renderInstances(s.instances);
   }catch(_){}
 }
+const ERR_RE=/\\[(error|fatal|critical)\\]|\\btraceback\\b|\\bexception\\b|\\berror\\b|\\bfailed\\b/i;
+const WARN_RE=/\\bwarn(ing)?\\b|\\bretry(ing)?\\b|\\btimed? ?out\\b/i;
+const lineLevel=l=>ERR_RE.test(l)?'error':WARN_RE.test(l)?'warn':'info';
+function renderLog(){
+  const q=(document.getElementById('logSearch').value||'').trim().toLowerCase();
+  const lvl=document.getElementById('logLevel').value;
+  const lines=rawLogText?rawLogText.replace(/\\n$/,'').split('\\n'):[];
+  const shown=lines.filter(l=>(!q||l.toLowerCase().includes(q))&&(lvl==='all'||lineLevel(l)===lvl));
+  const pre=document.getElementById('log');
+  pre.textContent=shown.join('\\n');
+  document.getElementById('logMeta').textContent=(q||lvl!=='all')
+    ?shown.length+' of '+lines.length+' lines match':'Latest '+lines.length+' lines from the active session log';
+  if(follow)pre.scrollTop=pre.scrollHeight;
+}
 async function refreshLog(){
-  try{document.getElementById('log').textContent=await (await api('/api/log')).text();}catch(_){}
+  try{rawLogText=await (await api('/api/log?lines=300')).text();renderLog();}catch(_){}
+}
+function setFollow(on){
+  follow=on;
+  try{localStorage.setItem('rn_follow_logs',on?'1':'0');}catch(_){}
+  if(on)refreshLog();
 }
 async function act(a){await api('/api/'+a,{method:'POST'});setTimeout(refresh,800);}
 async function backoff(){await api('/api/backoff?minutes=20',{method:'POST'});setTimeout(refresh,400);}
@@ -342,7 +525,11 @@ async function saveSettings(){
     settings=d;dirty={};renderSettings();msg.textContent='Saved';
   }catch(_){msg.className='msg err';msg.textContent='Request failed';}
 }
-refresh();refreshLog();setInterval(refresh,5000);setInterval(refreshLog,5000);
+document.getElementById('logFollow').checked=follow;
+refresh();refreshHourly();refreshLog();
+setInterval(refresh,5000);
+setInterval(()=>{if(follow&&activeTab==='logs')refreshLog();},5000);
+setInterval(()=>{if(activeTab==='control')refreshHourly();},30000);
 </script></body></html>'''
 
 
@@ -620,6 +807,18 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 lines = 80
             return self._send(200, service.log_tail(lines))
+
+        if method == 'GET' and path == '/api/hourly':
+            try:
+                hours = int((query.get('hours') or ['24'])[0])
+            except ValueError:
+                hours = 24
+            return self._send_json(200, service.hourly_loot(max(1, min(168, hours))))
+
+        if method == 'GET' and path == '/api/support.json':
+            body = json.dumps(service.support_bundle(), indent=2, default=str)
+            return self._send(200, body, 'application/json; charset=utf-8',
+                              headers=[('Content-Disposition', 'attachment; filename="raidnode-support.json"')])
 
         if method == 'GET' and path == '/api/screenshot.png':
             png = service.screenshot_png()
