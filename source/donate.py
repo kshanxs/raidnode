@@ -8,6 +8,7 @@
 # slots by the troop-bar tab templates (same portraits, matched at several scales). Until a live
 # request has been seen, every Donate window is also saved to logs/donate_window_*.png.
 import os
+import random
 import time
 
 import cv2
@@ -44,6 +45,49 @@ def due(cfg):
 
 def _give_requested_on(cfg):
     return bool(cfg.get('DONATE_REQUESTED', True))
+
+
+# Standby auto-refill (DONATE_STANDBY_REFILL): in donation-only mode the bot farms again once elixir or
+# dark elixir runs low, and returns to standby only once both are back above 1.25x their minimum, so it
+# does not flap between standby and farming around the threshold.
+REFILL_HYSTERESIS = 1.25
+_REFILL_KEYS = (('elixir', 'DONATE_REFILL_MIN_ELIXIR', 1_000_000), ('dark', 'DONATE_REFILL_MIN_DARK', 20_000))
+
+
+def _refill_thresholds(cfg):
+    """[(resource, minimum), ...] for the resources with a positive minimum."""
+    out = []
+    for name, key, default in _REFILL_KEYS:
+        try:
+            threshold = int(cfg.get(key, default))
+        except (TypeError, ValueError, OverflowError):
+            threshold = default
+        if threshold > 0:
+            out.append((name, threshold))
+    return out
+
+
+def needs_refill(cfg, resources):
+    """'elixir' or 'dark' when that reading is below its minimum and standby refill is on, else None.
+    An unknown reading (None or missing) never triggers a refill."""
+    if not cfg.get('DONATE_STANDBY_REFILL', False):
+        return None
+    for name, threshold in _refill_thresholds(cfg):
+        value = (resources or {}).get(name)
+        if value is not None and value < threshold:
+            return name
+    return None
+
+
+def refill_complete(cfg, resources):
+    """True once no known reading is below 1.25x its minimum (always True with standby refill off)."""
+    if not cfg.get('DONATE_STANDBY_REFILL', False):
+        return True
+    for name, threshold in _refill_thresholds(cfg):
+        value = (resources or {}).get(name)
+        if value is not None and value < int(threshold * REFILL_HYSTERESIS):
+            return False
+    return True
 
 
 FILL = 'max'                      # count of a "What to donate" entry: as many as the request takes
@@ -362,7 +406,7 @@ def run_only(adb, vision, cfg, stats=None, pause_if_needed=None):
             keepalive = now + ONLY_KEEPALIVE_SECONDS
             time.sleep(0.5)
             continue
-        time.sleep(poll)
+        time.sleep(max(0.5, poll * random.uniform(0.85, 1.15)))   # not a fixed, robotic period
     if total:
         _log(f'{total} donated in this stretch')
     return None
