@@ -1,9 +1,9 @@
 # walls.py -- reconstructed from statically-decrypted Pyarmor bytecode (ACBot Basic v1.6.7)
 # Python 3.10. Pyarmor enter/exit wrappers stripped; local names re-chosen from usage.
+import math
 import os
 import time
 import random
-import numpy as np
 import cv2
 from actions import click_point, click_point_raw, open_home_menu, close_home_menu, close_home_menu_and_reset
 import fixed_points as fp
@@ -23,7 +23,8 @@ ADD1_CHECK_Y_OFFSET = 52
 WALL_COST_ROI_DEBUG = False
 WALL_UPGRADE_BOTTOM_THRESHOLD = 0.85
 WALL_NO_SCROLL_Y_CENTER_THRESHOLD = 690
-WALL_LOOT_BAR_READY_THRESHOLD = 0.9
+WALL_LOOT_BAR_READY_THRESHOLD = 0.9     # default of WALL_START_FILL_PERCENT (90)
+WALL_FILL_PERCENT_RANGE = (50, 100)
 # FIX: once every wall is at the highest level the game allows, "Wall" disappears from the upgrade
 # list. Storages then stay full, so the original searched the whole list (~2.5 min) before every
 # attack and found nothing. After a search finds no wall at all, skip the wall step for this long.
@@ -31,6 +32,19 @@ WALL_NONE_RECHECK_SECONDS = 3600
 _no_walls_until = 0.0
 _no_walls_by_village = {}
 SHARED_STATS = None          # set by farming: Builder Base walls count in the session stats too
+
+
+def wall_fill_threshold(cfg=None):
+    """Storage fill ratio at which home village walls start: WALL_START_FILL_PERCENT clamped to
+    50-100, as 0.5-1.0. Unset or unreadable values give 0.9."""
+    try:
+        percent = float((cfg or {}).get('WALL_START_FILL_PERCENT', 90))
+    except (TypeError, ValueError):
+        percent = 90.0
+    if not math.isfinite(percent):
+        percent = 90.0
+    low, high = WALL_FILL_PERCENT_RANGE
+    return max(low, min(high, percent)) / 100.0
 
 
 def _random_point_in_region(region):
@@ -420,8 +434,8 @@ def perform_wall_upgrade(adb, vision, stats, use_gold, use_elixir):
 
 
 def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, village='home'):
-    """Upgrade walls when the gold and/or elixir storage is 90 % full. village='bb' runs on the
-    Builder Base (its Build menu has a Buildings tab of its own)."""
+    """Upgrade walls when the gold and/or elixir storage is WALL_START_FILL_PERCENT full (90 % by
+    default). village='bb' runs on the Builder Base (its Build menu has a Buildings tab of its own)."""
     global _no_walls_until
     pause = pause_if_needed
     st = stats
@@ -458,10 +472,11 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
         ratios = _get_storage_fill_ratios(v)
         gold_ratio = ratios.get('gold', 0.0)
         elixir_ratio = ratios.get('elixir', 0.0)
-        gold_ready = gold_ratio >= WALL_LOOT_BAR_READY_THRESHOLD
-        elixir_ready = elixir_ratio >= WALL_LOOT_BAR_READY_THRESHOLD
+        threshold = wall_fill_threshold(cfg)
+        gold_ready = gold_ratio >= threshold
+        elixir_ready = elixir_ratio >= threshold
         if not gold_ready and not elixir_ready:
-            print('[WALL]Insufficient loot for wall upgrades, waiting for 90%')
+            print(f'[WALL]Insufficient loot for wall upgrades, waiting for {threshold:.0%}')
             return None
     if gold_ready and elixir_ready:
         print('[WALL]Sufficient Gold/Elixir detected, starting wall upgrades')

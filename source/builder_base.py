@@ -237,6 +237,36 @@ def on_builder_base(vision):
     return _on_bb(vision)
 
 
+def _storages_full(flag):
+    """A storage-full flag as True / False: a bool as is, a {resource: bool} dict only when every
+    resource is full, None (unknown) as not full so it never triggers a switch."""
+    if flag is None:
+        return False
+    if isinstance(flag, dict):
+        return bool(flag) and all(bool(v) for v in flag.values())
+    return bool(flag)
+
+
+def should_switch_village(cfg, current_village, home_full, bb_full):
+    """'bb' or 'home' when BB_AUTO_SWITCH_ON_FULL is on and the bot should farm the other village
+    now, else None. Home -> Builder Base once the home storages are full and the Builder Base ones
+    are not; back home once the Builder Base is full and home is not, or as soon as home has room
+    when BB_FARM_FIRST is 'home' (the default). Both full: stay put, so it never flaps."""
+    cfg = cfg or {}
+    if not bool(cfg.get('BB_AUTO_SWITCH_ON_FULL', False)):
+        return None
+    home_full, bb_full = _storages_full(home_full), _storages_full(bb_full)
+    farm_first = str(cfg.get('BB_FARM_FIRST', 'home') or 'home').strip().lower()
+    if current_village == 'home':
+        return 'bb' if home_full and not bb_full else None
+    if current_village == 'bb':
+        if bb_full and not home_full:
+            return 'home'
+        if farm_first != 'bb' and not home_full:
+            return 'home'
+    return None
+
+
 def _at_home_village(vision):
     # is_home_village() also matches the Builder Base (shared Shop/chat markers).
     return not _on_bb(vision) and vision.is_home_village()
