@@ -1,40 +1,68 @@
-# RaidNode Strategy Presets & Progression Guide
+# RaidNode Strategy Presets & TH19 Progression Guide (Dec 2026 Baseline)
 
-Ready-to-copy configuration presets grounded in community progression math (Strategic Rushing, Ore Economy, and Helper Hut ROI) and tailored to the settings available in RaidNode's web console and profile JSON files.
+Ready-to-copy RaidNode configuration presets grounded in the **TH19 ("Clash of Titans", Nov 16, 2026)** progression, Ore economy, and Helper Hut math.
 
 > **Important disclaimer:** Supercell prohibits gameplay automation, and no schedule, break pattern, or jitter eliminates account suspension/ban risk. Use conservative schedules and review your settings carefully.
+>
+> **Live verification reminder:** Supercell frequently updates timers, Ore payouts, Equipment costs, and Helper rates. Re-check official patch notes, BDLegend (`@bdlegendcoc`), iTzu, and Clash Wiki before locking in long-term plans.
 
 ---
 
-## Key Research Takeaways
+## Key TH19 (Dec 2026) Research & Formulas
 
-1. **Ore economy outweighs pure loot hoarding.**
-   Daily Star Bonuses (scaled by league), continuous Clan Wars (primary Starry Ore source), and Raid Medals drive hero equipment progression far more than maxing Gold/Elixir storages early. Focus Blacksmith ore spends on 1–2 core equipment loadouts per hero rather than spreading ores evenly.
+### 1. Star Bonus Ores Are Town Hall-Gated (NOT League-Gated)
+> **Outdated myth purged:** Mid-2026 guides claiming Star Bonus Ores scale with Ranked League placement are obsolete. Daily Star Bonus Ores depend **strictly on Town Hall level**—a rushed TH19 earns the same Star Bonus Ore as a maxed TH19. Every day spent below TH19 permanently forfeits Ore income.
 
-2. **Strategic Rushing priority order (`SMART_UPGRADE_ORDER = "strategic_rush"`).**
-   RaidNode ranks visible Build-menu rows in the following tiers (ties broken by lowest cost first):
-   1. **Offense core:** Town Hall, Clan Castle, Army Camps, Laboratory, Hero Hall, Pet House, Blacksmith, Barracks, Dark Barracks, Spell Factories, Workshop
-   2. **Economy & Helper Hut:** Helper Hut, Storages, Mines, Collectors, Drills
-   3. **Heroes** *(outside war)*: Barbarian King, Archer Queen, Grand Warden, Royal Champion, Minion Prince, Dragon Duke
-   4. **Heavy / signature & merged defenses:** Monolith, Eagle Artillery, Scattershot, Inferno Tower, Firespitter, Spell Tower, Multi-Gear, Multi-Archer, Ricochet, X-Bow
-   5. **Standard defenses & traps:** Wizard Tower, Air Defense, Tesla, Bomb Tower, Mortar, Archer Tower, Cannon, Air Sweeper, Traps
-   6. **Other / unreadable rows**
-   7. **Heroes** *(demoted during war when `SMART_WAR_AWARE_HEROES = true`)*
-   8. **Walls** *(lowest priority — overflow sink only, never a progression gate)*
+$$E_{\text{daily}} = \text{StarBonus}_{\text{TH}} \times (1 + 0.06) + \text{WarOre}_{\text{daily}}$$
 
-3. **Helper Hut investment math.**
-   - **Builder's Apprentice** (~6,500–6,800 gems max) typically pays back sooner than the Lab Assistant for active accounts because building/hero time is usually the tighter bottleneck.
-   - **Lab Assistant** helps speed research daily; stopping at mid-levels is a common F2P compromise to keep gems available for Epic Equipment.
-   - **Daily assignment:** Keep both helpers assigned continuously via `HELPER_HUT_ENABLED`, `HELPER_APPRENTICE`, and `HELPER_LAB_ASSISTANT`.
+- **TH13 baseline:** `1,823 Shiny / 89.36 Glowy / 5.06 Starry` per day.
+- **TH19 baseline:** `2,806 Shiny / 131.22 Glowy / 9.18 Starry` per day.
+- **Time-to-max bottleneck:** `T_max = max(C_shiny / E_shiny, C_glowy / E_glowy, C_starry / E_starry)`
+- **Prospector Paradox:** Blacksmith gem baselines are `0.5g Shiny / 3g Glowy / 20g Starry`. Converting the 23h cap (`2,000 Shiny -> 2 Starry`) destroys 96% of gem-equivalent value (`1,000g -> 40g`), *but* lifts TH19 Starry income `9.18 -> 11.18/day` (cutting a 705-Starry Legendary grind from `76.8d -> 63.1d`). Use `clashify.app` (Equipment tab) to equalize bottlenecks.
 
-4. **Resolution & DPI note.**
-   RaidNode's template coordinates require **`1600×900` at `300 DPI`** (unlike some third-party Windows bots that target `240 DPI`). Check compatibility with `source/crb/devices.py`'s `probe_device()` or the web console support bundle export (`/api/support.json`).
+### 2. Strategic Rushing Priority Order (`SMART_UPGRADE_ORDER = "strategic_rush"`)
+RaidNode ranks visible Build-menu rows in these tiers (ties broken by lowest cost first):
+1. **Offense core (0):** Town Hall, Laboratory, Hero Hall, Army Camps, Clan Castle, Blacksmith, Pet House, Squad Barracks, Dark Barracks, Barracks, Dark Spell Factory, Spell Factory, Workshop
+2. **Heroes (1, outside war):** Dragon Duke (#1 TH19 hero priority), Barbarian King, Archer Queen, Grand Warden, Royal Champion, Minion Prince
+3. **Heavy / TH19 signature defenses (2):** Spiky Tower, Firecracker Tower, Builder Hut *(+5 HP/s repair counters Revenge Deck — prioritize before X-Bows/ADs)*, Monolith, Eagle Artillery, Scattershot, Inferno Tower, Firespitter, Spell Tower, Multi-Gear, Multi-Archer, Ricochet, X-Bow
+4. **Helper Hut & storages (3):** Helper Hut, Gold/Elixir/Dark Storages *(skip unless blocked; Gold Pass users often defer)*
+5. **Standard defenses & traps (4):** Wizard Tower, Air Defense, Spring Trap *(push 10th to Lvl 5 for the 18-capacity breakpoint)*, Seeking Air Mine, Skeleton Trap, Tornado Trap, Tesla, Bomb Tower, Mortar, Archer Tower, Cannon, Air Sweeper, Traps/Bombs
+6. **Collectors (5):** Gold Mine, Elixir Collector, Dark Elixir Drill
+7. **Other / unrecognized (6):** e.g., Guardian Shrine
+8. **Heroes during war (7):** demoted when `SMART_WAR_AWARE_HEROES = true`
+9. **Walls (8):** overflow sink only — never a progression gate
+
+> **Squad Barracks trap:** Do **not** let `AUTO_UPGRADE_BUILDINGS` blindly max Squad Barracks early (~98 days wasted). Stop manually at the level that unlocks your primary war squad (e.g., Lvl 5 for Balloon Squad), or filter with `AUTO_UPGRADE_ONLY`.
+
+### 3. Farming Meta: 250M+/Hour Barch Squad
+$$\text{Loot/Hr} = \left(\frac{3{,}600}{t_{\text{attack}} + t_{\text{search}}}\right) \times \left(\text{LeagueBonus} + \text{OuterLoot}\right)$$
+
+- **Setup:** Level 1 Squad Barracks + full Barch Squads + Earthquakes + instant-damage equipment (Spiky Ball, Giant Arrow, Rocket Backpack) hitting 50% in ~10–20s to collect the Ranked League Loot Bonus (up to `410K Gold/Elixir + 3K DE` in Legend 1).
+- **Note:** RaidNode does not yet ship a dedicated `barch_squad` attack module; use `SMART_ECON_NEXT` + `LOOTMAX_ENABLED` for loot/hr filtering and fast exits today.
+
+### 4. Helper Hut Break-Even & CWL Medal Math
+- **Helper break-even vs. base Goblin Builder** (`40g/day` flat, `G` = gem cost for `+1 hr/day`):
+  $$D_{\text{break-even}} = \frac{G}{40 / 24} = 0.6 \times G$$
+  - `500g` = `300d` base / `600d` Hammer Jam
+  - `750g` = `450d` base / `900d` Hammer Jam
+  - `1,000g` = `600d` base / `1,200d` Hammer Jam
+  - **Optimal rule:** Alternate **Lab Assistant** and **Apprentice Builder** to always buy the lowest gem tier first. **Never buy Alchemist** if you actively farm.
+- **CWL Medals (`Effective Hrs/Medal = 9B / (30 × M_event × M_GP)`):**
+  - Normal (`B=6, M=1.0`): 4 Builder Potions = `9.0d` (`1.8 hrs/medal`) -> Hammers win above 9d.
+  - Hammer Jam (`M_event=0.5, B=6`): F2P = `3.6 hrs/medal` (**18.0d**); w/ Gold Pass (`M_GP=0.8`) = `4.5 hrs/medal` (**22.5d**), beating a 16d Hammer (`3.2 hrs/medal`) by **12.5% / 40.6%**.
+
+### 5. TH19 Lab, Hero Equipment & Pet Cheatsheet
+- **Lab priority:** Power Potion to test TH19 armies -> 1–2 war armies + their squad -> **Archers** (unlocks stronger **Archer Hall** Town Hall defense).
+- **1-Hero Hybrid Book Rule:** Level 1 hero to 8-day timers, then Books of Heroes only (**Dragon Duke:** 55d to 8d timers vs. **Royal Champion:** 116d; if TH13->TH15 takes `<61d`, wait for Dragon Duke).
+- **S-Tier Pets:** Phoenix, Spirit Fox, Frosty, Sneezy *(Greedy Raven is S-tier on Minion Prince; skip L.A.S.S.I, Mighty Yak, Electro Owl, Diggy at TH16+)*.
+- **6th Builder (B.O.B):** Rush BH9 -> 3 Gear-Ups (Book the 14d Multi-Mortar) -> Multi-Mortar L9 -> Baby Dragon L18 -> Combined Hero L45 (BM 23 + BC 22).
+
+### 6. Resolution & DPI Requirement
+RaidNode's templates require **`1600×900` at `300 DPI`** (unlike some Windows-only bots using `240 DPI`). Check with `source/crb/devices.py` `probe_device()` or `/api/support.json`.
 
 ---
 
-## Preset 1: Strategic Rush (Fastest Overall Progression)
-
-Prioritizes offense, economy, and war-safe hero upgrades, keeps helpers and lab busy, dumps overflow into walls at 90%, and switches to Builder Base when home storages fill up.
+## Preset 1: TH19 Strategic Rush (Fastest Overall Progression)
 
 ```json
 {
@@ -65,11 +93,7 @@ Prioritizes offense, economy, and war-safe hero upgrades, keeps helpers and lab 
 }
 ```
 
----
-
 ## Preset 2: Ore-First & War-Ready
-
-Protects war heroes during active Clan Wars, enables Clan Capital raids for Raid Medals, keeps Ranked Battles active, and enables Blacksmith equipment upgrades carefully with OCR consensus guardrails.
 
 ```json
 {
@@ -78,7 +102,7 @@ Protects war heroes during active Clan Wars, enables Clan Capital raids for Raid
   "SMART_OCR_CONSENSUS_FRAMES": 3,
   "AUTO_UPGRADE_BUILDINGS": true,
   "AUTO_UPGRADE_LAB": true,
-  "AUTO_UPGRADE_EQUIPMENT": true,
+  "AUTO_UPGRADE_EQUIPMENT": false,
   "RANKED_ATTACKS_ENABLED": true,
   "CAPITAL_RAIDS_ENABLED": true,
   "CAPITAL_MAX_RAIDS": 6,
@@ -93,13 +117,9 @@ Protects war heroes during active Clan Wars, enables Clan Capital raids for Raid
 }
 ```
 
-> **Tip:** Before enabling `AUTO_UPGRADE_EQUIPMENT`, manually level only the 1–2 meta pieces per hero you want prioritized, because automatic Blacksmith clicks spend available ores on the first affordable item.
+> **Skeptical warning:** `AUTO_UPGRADE_EQUIPMENT` is set to `false` by default here because automatic Blacksmith clicks spend scarce Starry/Glowy Ore on the first affordable item instead of hitting your exact Minimum Viable Levels (e.g., Rocket Backpack 24, Fireball 24, Action Figure 21+, Electro Boots 15+). Upgrade equipment manually or verify your Blacksmith list first.
 
----
-
-## Preset 3: Safe Maxer (Balanced Upgrades + Wall Reserve)
-
-Reserves one builder so walls never stall behind multi-day defense upgrades, starts wall batches earlier (85%), uses random breaks without rest wake-ups, and prefers lower-cost visible upgrades first.
+## Preset 3: Safe Maxer (Balanced + Wall Reserve)
 
 ```json
 {
@@ -124,11 +144,7 @@ Reserves one builder so walls never stall behind multi-day defense upgrades, sta
 }
 ```
 
----
-
 ## Preset 4: Donate Standby (With Auto-Refill)
-
-Stays in clan chat filling requests immediately (with jittered chat polling), then switches to farming whenever Elixir drops below `1,000,000` and returns to standby at `1,250,000` (`1.25x` hysteresis).
 
 ```json
 {
@@ -147,7 +163,7 @@ Stays in clan chat filling requests immediately (with jittered chat polling), th
 }
 ```
 
-> **Note:** RaidNode currently reads Home **Gold** and **Elixir** counters directly via `vision.read_loot()`. `DONATE_REFILL_MIN_DARK` is registered in the catalog and enforced by `donate.needs_refill()` / `refill_complete()` once a live dark-elixir counter value is supplied.
+> **Note:** RaidNode currently reads Home **Gold** and **Elixir** counters directly via `vision.read_loot()`. `DONATE_REFILL_MIN_DARK` is registered and enforced by `donate.needs_refill()` / `refill_complete()` once a live dark-elixir counter value is supplied.
 
 ---
 
@@ -155,8 +171,8 @@ Stays in clan chat filling requests immediately (with jittered chat polling), th
 
 | Environment | Launch | Web Console / Diagnostics |
 |---|---|---|
-| macOS desktop | `./Start RaidNode.command` | Local web console on `http://127.0.0.1:8765` |
+| macOS desktop | `./Start RaidNode.command` | `http://127.0.0.1:8765` |
 | Linux desktop | `./start-raidnode.sh` | Same; uses `launcher/bootstrap.sh` |
-| Linux server / Docker (headless) | `launcher/bootstrap.sh --headless` (skips `PySide6.QtWidgets` probe) | Authenticated `/api/hourly`, `/api/support.json`, scheduler/instances cards, log search/severity/follow |
+| Linux server / Docker (headless) | `launcher/bootstrap.sh --headless` | Authenticated `/api/hourly`, `/api/support.json`, scheduler/instances cards, log search/severity/follow |
 
-All secrets in `SECRET_KEYS` (`SMART_WEB_PASSWORD`, `SMART_TELEGRAM_TOKEN`, `SMART_DISCORD_WEBHOOK`, `SMART_NTFY_URL`) are redacted automatically in downloaded support bundles.
+All `SECRET_KEYS` (`SMART_WEB_PASSWORD`, `SMART_TELEGRAM_TOKEN`, `SMART_DISCORD_WEBHOOK`, `SMART_NTFY_URL`) are automatically redacted in support bundles.

@@ -33,41 +33,53 @@ def test_new_settings_registered_in_defaults_and_catalog():
 
 
 def test_strategic_rush_rank_tiers_and_edge_cases():
+    assert 'duke' in planner.HERO_WORDS
     assert planner.strategic_rush_rank('Clan Castle') == 0
     assert planner.strategic_rush_rank('Army Camp') == 0
     assert planner.strategic_rush_rank('Blacksmith') == 0
-    assert planner.strategic_rush_rank('Wall Wrecker') == 5  # siege machine, not a wall
-    assert planner.strategic_rush_rank('Helper Hut') == 1
-    assert planner.strategic_rush_rank('Elixir Storage') == 1
-    assert planner.strategic_rush_rank('Barbarian King') == 2
-    assert planner.strategic_rush_rank('Archer Queen', war_on=True) == 6
-    assert planner.strategic_rush_rank('Monolith') == 3
-    assert planner.strategic_rush_rank('Inferno Tower') == 3
+    assert planner.strategic_rush_rank('Squad Barracks') == 0
+    assert planner.strategic_rush_rank('Dragon Duke') == 1
+    assert planner.strategic_rush_rank('Barbarian King') == 1
+    assert planner.strategic_rush_rank('Archer Queen', war_on=True) == 7
+    assert planner.strategic_rush_rank('Dragon Duke', war_on=True) == 7
+    assert planner.strategic_rush_rank('Spiky Tower') == 2
+    assert planner.strategic_rush_rank('Firecracker Tower') == 2
+    assert planner.strategic_rush_rank("Builder's Hut") == 2
+    assert planner.strategic_rush_rank('Monolith') == 2
+    assert planner.strategic_rush_rank('Inferno Tower') == 2
+    assert planner.strategic_rush_rank('Helper Hut') == 3
+    assert planner.strategic_rush_rank('Elixir Storage') == 3
+    assert planner.strategic_rush_rank('Spring Trap') == 4
     assert planner.strategic_rush_rank('Seeking Air Mine') == 4  # not misclassified as 'king'
     assert planner.strategic_rush_rank('Cannon') == 4
-    assert planner.strategic_rush_rank('Unknown Relic') == 5
-    assert planner.strategic_rush_rank('Wall') == 7
-    assert planner.strategic_rush_rank('Wall level 17') == 7
+    assert planner.strategic_rush_rank('Gold Mine') == 5
+    assert planner.strategic_rush_rank('Guardian Shrine') == 6
+    assert planner.strategic_rush_rank('Wall Wrecker') == 6  # siege machine, not a wall
+    assert planner.strategic_rush_rank('Unknown Relic') == 6
+    assert planner.strategic_rush_rank('Wall') == 8
+    assert planner.strategic_rush_rank('Wall level 17') == 8
 
 
 def test_order_cards_strategic_rush_sorts_by_tier_then_cost(monkeypatch):
     cards = [
         (0, 100),   # Wall
         (100, 200), # Cannon
-        (200, 300), # Archer Queen
+        (200, 300), # Dragon Duke
         (300, 400), # Clan Castle (expensive)
         (400, 500), # Army Camp (cheaper)
         (500, 600), # Gold Storage
-        (600, 700), # Monolith
+        (600, 700), # Spiky Tower
+        (700, 800), # Gold Mine
     ]
     titles = {
         cards[0]: 'Wall',
         cards[1]: 'Cannon',
-        cards[2]: 'Archer Queen',
+        cards[2]: 'Dragon Duke',
         cards[3]: 'Clan Castle',
         cards[4]: 'Army Camp',
         cards[5]: 'Gold Storage',
-        cards[6]: 'Monolith',
+        cards[6]: 'Spiky Tower',
+        cards[7]: 'Gold Mine',
     }
     costs = {
         cards[0]: 5_000_000,
@@ -77,6 +89,7 @@ def test_order_cards_strategic_rush_sorts_by_tier_then_cost(monkeypatch):
         cards[4]: 12_000_000,
         cards[5]: 4_000_000,
         cards[6]: 16_000_000,
+        cards[7]: 3_000_000,
     }
     monkeypatch.setattr(planner, 'read_title', lambda _s, c: titles[tuple(c)])
     monkeypatch.setattr(planner, 'read_cost', lambda _s, c: costs[tuple(c)])
@@ -86,14 +99,15 @@ def test_order_cards_strategic_rush_sorts_by_tier_then_cost(monkeypatch):
     assert [titles[c] for c in ordered] == [
         'Army Camp',
         'Clan Castle',
+        'Dragon Duke',
+        'Spiky Tower',
         'Gold Storage',
-        'Archer Queen',
-        'Monolith',
         'Cannon',
+        'Gold Mine',
         'Wall',
     ]
 
-    # When war is active and SMART_WAR_AWARE_HEROES is on, hero drops after defenses (before walls).
+    # When war is active and SMART_WAR_AWARE_HEROES is on, hero drops after collectors (before walls).
     monkeypatch.setitem(planner._war, 'active', True)
     war_ordered = planner.order_cards(
         {'SMART_UPGRADE_ORDER': 'strategic_rush', 'SMART_WAR_AWARE_HEROES': True},
@@ -103,10 +117,11 @@ def test_order_cards_strategic_rush_sorts_by_tier_then_cost(monkeypatch):
     assert [titles[c] for c in war_ordered] == [
         'Army Camp',
         'Clan Castle',
+        'Spiky Tower',
         'Gold Storage',
-        'Monolith',
         'Cannon',
-        'Archer Queen',
+        'Gold Mine',
+        'Dragon Duke',
         'Wall',
     ]
 

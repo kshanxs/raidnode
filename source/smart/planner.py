@@ -6,7 +6,7 @@
 #                     upgrades (an upgrading hero cannot fight)
 import re
 
-HERO_WORDS = ('king', 'queen', 'warden', 'champion', 'prince')
+HERO_WORDS = ('king', 'queen', 'warden', 'champion', 'prince', 'duke')
 WAR_BUTTON_REGION = (0, 500, 220, 660)        # home screen war button with its countdown
 WINDOW_TITLE_REGION = (300, 20, 1300, 200)    # upgrade window: the building / hero name
 COST_X = (1400, 1570)
@@ -98,58 +98,66 @@ def read_cost(screen, card):
     return int(text) if text else None
 
 
+# TH19 (Dec 2026) Strategic Rushing priority tiers (offense -> heroes -> core/TH19 defenses ->
+# storages/helper -> standard defenses/traps -> collectors -> other -> war-demoted heroes -> walls).
 STRATEGIC_RUSH_OFFENSE = (
-    'town hall', 'clan castle', 'army camp', 'laboratory', 'hero hall',
-    'pet house', 'blacksmith', 'dark barracks', 'barracks',
+    'town hall', 'laboratory', 'hero hall', 'army camp', 'clan castle',
+    'blacksmith', 'pet house', 'squad barracks', 'dark barracks', 'barracks',
     'dark spell factory', 'spell factory', 'workshop',
 )
-STRATEGIC_RUSH_ECONOMY = (
-    'helper hut', 'gold storage', 'elixir storage', 'dark elixir storage',
-    'gold mine', 'elixir collector', 'dark elixir drill',
-)
 STRATEGIC_RUSH_HEROES = (
-    'barbarian king', 'archer queen', 'grand warden', 'royal champion',
-    'minion prince', 'dragon duke',
+    'dragon duke', 'barbarian king', 'archer queen', 'grand warden',
+    'royal champion', 'minion prince',
 )
 STRATEGIC_RUSH_HEAVY_DEFENSE = (
+    'spiky tower', 'firecracker tower', 'builders hut', 'builder hut',
     'monolith', 'eagle artillery', 'eagle', 'scattershot', 'inferno tower',
     'inferno', 'firespitter', 'spell tower', 'multi-gear', 'multi-archer',
     'ricochet', 'x-bow',
 )
+STRATEGIC_RUSH_ECONOMY = (
+    'helper hut', 'gold storage', 'elixir storage', 'dark elixir storage',
+)
 STRATEGIC_RUSH_DEFENSE = (
-    'wizard tower', 'air defense', 'hidden tesla', 'tesla', 'bomb tower',
+    'wizard tower', 'air defense', 'spring trap', 'seeking air',
+    'skeleton trap', 'tornado trap', 'hidden tesla', 'tesla', 'bomb tower',
     'mortar', 'archer tower', 'cannon', 'air sweeper', 'sweeper',
-    'seeking air', 'skeleton trap', 'tornado trap', 'giant bomb',
-    'air bomb', 'spring trap', 'trap', 'bomb',
+    'giant bomb', 'air bomb', 'trap', 'bomb',
+)
+STRATEGIC_RUSH_COLLECTORS = (
+    'gold mine', 'elixir collector', 'dark elixir drill',
 )
 STRATEGIC_RUSH_RANKS = {
     'offense': 0,
-    'economy': 1,
-    'heroes': 2,
-    'heavy_defense': 3,
+    'heroes': 1,
+    'heavy_defense': 2,
+    'economy': 3,
     'defense': 4,
-    'other': 5,
-    'heroes_war': 6,
-    'walls': 7,
+    'collectors': 5,
+    'other': 6,
+    'heroes_war': 7,
+    'walls': 8,
 }
 
 
 def strategic_rush_rank(title, war_on=False):
-    """Priority bucket (0 = highest) for Strategic Rushing: offense core -> economy ->
-    heroes (demoted during war) -> heavy/merged defenses -> standard defenses -> other -> walls."""
+    """Priority bucket (0 = highest) for TH19 Strategic Rushing: offense core -> heroes (demoted
+    during war) -> TH19/signature defenses -> helper/storages -> standard defenses/traps ->
+    collectors -> other -> walls."""
     raw = str(title or '').strip().lower()
     if not raw:
         return STRATEGIC_RUSH_RANKS['other']
     compact = _letters(raw)
     words = set(re.findall(r'[a-z]+', raw))
-    # Check traps/defenses with substrings like "seeking" before hero keywords.
+    # Exclude Siege Machine "Wall Wrecker" from the walls overflow bucket.
     if compact.startswith('wall') and 'wallwrecker' not in compact:
         return STRATEGIC_RUSH_RANKS['walls']
     for group, bucket in (
         (STRATEGIC_RUSH_OFFENSE, 'offense'),
-        (STRATEGIC_RUSH_ECONOMY, 'economy'),
         (STRATEGIC_RUSH_HEAVY_DEFENSE, 'heavy_defense'),
+        (STRATEGIC_RUSH_ECONOMY, 'economy'),
         (STRATEGIC_RUSH_DEFENSE, 'defense'),
+        (STRATEGIC_RUSH_COLLECTORS, 'collectors'),
     ):
         for name in group:
             if _letters(name) in compact:
