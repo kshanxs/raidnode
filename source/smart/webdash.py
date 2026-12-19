@@ -36,23 +36,52 @@ _server = {
     'login_failures': {},
 }
 
-LOGIN_PAGE = '''<!doctype html><html><head><meta charset="utf-8">
+_LOGO_SVG = (
+    '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+    '<path d="M12 2.5L20 6v5.8c0 4.6-3.2 8.2-8 9.7-4.8-1.5-8-5.1-8-9.7V6l8-3.5z" '
+    'stroke="#ff3b5c" stroke-width="1.6" stroke-linejoin="round"/>'
+    '<circle cx="12" cy="11.5" r="2" fill="#e5a93c"/>'
+    '<path d="M12 9.5V7M10.3 12.6L8 14M13.7 12.6L16 14" stroke="#e5a93c" stroke-width="1.5" stroke-linecap="round"/>'
+    '</svg>'
+)
+
+LOGIN_PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RaidNode — Sign in</title><style>
+:root{
+  --bg:#141415;--surface:#19191b;--raised:#232325;--line:rgba(237,237,237,0.08);
+  --line-strong:rgba(237,237,237,0.16);--text:#ededed;--text-2:#a1a1a6;--text-3:#85858b;
+  --accent:#ff3b5c;--err:#e5484d;--ease:cubic-bezier(0.22,1,0.36,1)
+}
 *{box-sizing:border-box}
-body{font:15px/1.5 system-ui,sans-serif;background:#0d1024;color:#e8eaf6;margin:0;min-height:100vh;
-display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:#151a36;border:1px solid #262c55;border-radius:14px;padding:24px;width:100%;max-width:380px}
-h1{font-size:20px;margin:0 0 6px}p{margin:0 0 16px;color:#9ea8da;font-size:13px}
-input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2c3364;background:#0d1024;
-color:#fff;font:inherit;margin-bottom:12px}
-button{width:100%;padding:10px 16px;border-radius:10px;border:0;background:#ff3b5c;color:#fff;
-font:inherit;font-weight:600;cursor:pointer}
-.err{color:#ff7b8f;font-size:13px;min-height:20px;margin-top:10px}
-</style></head><body><form class="card" id="f"><h1>RaidNode</h1>
-<p>Enter the dashboard password to continue.</p>
+body{font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  background:var(--bg);color:var(--text);margin:0;min-height:100vh;display:flex;align-items:center;
+  justify-content:center;padding:24px;-webkit-font-smoothing:antialiased}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;
+  width:100%;max-width:360px}
+.brand{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.brand span{font-size:16px;font-weight:500;letter-spacing:-0.01em}
+h1{font-size:20px;font-weight:500;margin:0 0 4px;letter-spacing:-0.01em}
+p{margin:0 0 20px;color:var(--text-2);font-size:13px}
+label{display:block;font-size:12px;color:var(--text-2);margin-bottom:8px}
+input{width:100%;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--bg);color:var(--text);font:inherit;margin-bottom:12px;
+  transition:border-color 150ms var(--ease)}
+input:focus-visible{outline:2px solid var(--text-2);outline-offset:2px;border-color:transparent}
+button{width:100%;height:36px;padding:0 16px;border-radius:8px;border:0;background:var(--text);
+  color:var(--bg);font:inherit;font-weight:500;cursor:pointer;
+  transition:opacity 150ms var(--ease),transform 120ms var(--ease)}
+button:hover{opacity:.9}button:active{transform:scale(0.98)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.err{color:var(--err);font-size:12px;min-height:16px;margin-top:12px}
+</style></head><body><form class="card" id="f">
+<div class="brand">''' + _LOGO_SVG + '''<span>RaidNode</span></div>
+<h1>Sign in</h1>
+<p>Enter the dashboard password to access this node</p>
+<label for="pw">Password</label>
 <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required autofocus>
-<button type="submit">Sign in</button><div class="err" id="err"></div></form>
+<button type="submit">Continue</button>
+<div class="err" id="err" role="alert"></div></form>
 <script>
 document.getElementById('f').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -67,76 +96,149 @@ document.getElementById('f').addEventListener('submit',async e=>{
 });
 </script></body></html>'''
 
-PAGE = '''<!doctype html><html><head><meta charset="utf-8">
+PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RaidNode</title><style>
+:root{
+  --deep:#0f0f10;--bg:#141415;--surface:#19191b;--raised:#232325;
+  --line:rgba(237,237,237,0.08);--line-strong:rgba(237,237,237,0.14);
+  --text:#ededed;--text-2:#a1a1a6;--text-3:#85858b;
+  --accent:#ff3b5c;--ok:#4cc38a;--warn:#e5a93c;--err:#e5484d;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --ease:cubic-bezier(0.22,1,0.36,1)
+}
 *{box-sizing:border-box}
-body{font:15px/1.5 system-ui,sans-serif;background:#0d1024;color:#e8eaf6;margin:0 auto;padding:18px;max-width:1000px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-h1{font-size:22px;margin:0}h2{font-size:16px;margin:16px 0 8px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tabs{display:flex;gap:8px;border-bottom:1px solid #262c55;padding-bottom:10px;margin-bottom:16px}
-.tab{padding:8px 14px;border-radius:10px;border:1px solid #2c3364;background:#151a36;color:#c5cae9;
-cursor:pointer;font:inherit}
-.tab.active{background:#ff3b5c;border-color:#ff3b5c;color:#fff;font-weight:600}
+body{font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  background:var(--bg);color:var(--text);margin:0;-webkit-font-smoothing:antialiased}
+.shell{max-width:1280px;margin:0 auto;padding:0 24px 32px}
+header{height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-name{font-size:16px;font-weight:500;letter-spacing:-0.01em}
+.state-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);
+  margin-left:12px;padding:4px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--line);
+  font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--text-3);flex:none}
+.dot.running{background:var(--ok)}.dot.paused,.dot.hold{background:var(--warn)}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tab{position:relative;height:44px;padding:0;border:0;background:transparent;color:var(--text-2);
+  font:inherit;font-weight:400;cursor:pointer;transition:color 150ms var(--ease)}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--text);font-weight:500}
+.tab.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent)}
+.tab:focus-visible{outline:2px solid var(--text-2);outline-offset:4px;border-radius:4px}
 .panel{display:none}.panel.active{display:block}
-button{font:inherit;padding:9px 15px;border-radius:10px;border:1px solid #2c3364;background:#1b2142;color:#fff;cursor:pointer}
-button.p{background:#ff3b5c;border-color:#ff3b5c;font-weight:600}
-button.s{background:#151a36;font-size:13px;padding:7px 12px}
-button:disabled{opacity:.5;cursor:not-allowed}
-.card{background:#151a36;border:1px solid #262c55;border-radius:12px;padding:14px;margin-bottom:12px}
-#status{white-space:pre-line}
-img{width:100%;border-radius:12px;border:1px solid #262c55;display:block;background:#090b1a;min-height:120px}
-pre{background:#151a36;border:1px solid #262c55;padding:14px;border-radius:12px;white-space:pre-wrap;
-font-size:12px;max-height:520px;overflow:auto;margin:0}
-.sec-title{font-size:14px;font-weight:700;color:#9fa8da;margin:0 0 10px;text-transform:uppercase;letter-spacing:.04em}
-.setting{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;padding:8px 0;
-border-top:1px solid #22284e}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.btn-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--raised);color:var(--text);font:inherit;font-weight:400;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.06);
+  transition:background-color 150ms var(--ease),border-color 150ms var(--ease),transform 120ms var(--ease)}
+button:hover:not(:disabled){background:#2c2c2f;border-color:rgba(237,237,237,0.22)}
+button:active:not(:disabled){transform:scale(0.98)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--text-2);outline-offset:2px}
+button.primary{background:var(--text);color:var(--bg);border-color:transparent;font-weight:500;box-shadow:none}
+button.primary:hover:not(:disabled){background:#dcdce0}
+button.quiet{background:transparent;border-color:var(--line);color:var(--text-2);box-shadow:none;height:32px;padding:0 12px;font-size:13px}
+button.quiet:hover:not(:disabled){background:var(--surface);color:var(--text)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px;min-width:0}
+.stat-label{font-size:12px;color:var(--text-2);margin-bottom:8px}
+.stat-val{font-size:28px;font-weight:500;line-height:1.1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-meta{font-size:12px;color:var(--text-3);margin-top:8px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.viewport{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px}
+.viewport-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:4px 8px 8px;font-size:12px;color:var(--text-3);font-family:var(--mono)}
+.viewport img{width:100%;border-radius:8px;display:block;background:var(--deep);
+  aspect-ratio:16/9;object-fit:contain;border:1px solid var(--line)}
+.summary-text{font-size:13px;color:var(--text-2);margin:0;white-space:pre-line;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-bottom:16px;min-width:0}
+.sec-title{font-size:14px;font-weight:500;color:var(--text);margin:0 0 12px}
+.setting{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;
+  padding:12px 0;border-top:1px solid var(--line);min-width:0}
 .setting:first-of-type{border-top:0;padding-top:0}
-.setting label{font-weight:600;display:block}.help{font-size:12px;color:#9ea8da;margin-top:2px}
-input[type=text],input[type=number],input[type=password],select{padding:7px 10px;border-radius:8px;
-border:1px solid #2c3364;background:#0d1024;color:#fff;font:inherit;min-width:170px}
-input[type=checkbox]{width:18px;height:18px;accent-color:#ff3b5c}
-.banner{background:#342138;border:1px solid #7d3659;color:#ffd5df;padding:10px 12px;border-radius:10px;
-margin-bottom:12px;display:none}
-.msg{font-size:13px;color:#80e27e;margin-left:8px}.msg.err{color:#ff7b8f}
-@media(max-width:640px){.setting{grid-template-columns:1fr}input[type=text],input[type=number],input[type=password],select{width:100%}}
-</style></head><body>
-<header><h1>RaidNode</h1>
-<div class="row"><button class="s" id="logoutBtn" onclick="logout()">Sign out</button></div></header>
-<nav class="tabs">
+.setting:last-of-type{padding-bottom:0}
+.setting-info{min-width:0}
+.setting label{font-size:14px;font-weight:400;color:var(--text);display:block;overflow-wrap:anywhere}
+.setting-key{font-size:12px;color:var(--text-3);font-family:var(--mono);margin-left:8px}
+.help{font-size:12px;color:var(--text-2);margin-top:4px;overflow-wrap:anywhere}
+input[type=text],input[type=number],input[type=password],select{
+  height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--deep);color:var(--text);font:inherit;font-size:13px;min-width:200px;max-width:100%;
+  font-variant-numeric:tabular-nums;transition:border-color 150ms var(--ease)}
+input:focus-visible,select:focus-visible{outline:2px solid var(--text-2);outline-offset:2px;border-color:transparent}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+.banner{background:rgba(229,169,60,0.08);border:1px solid rgba(229,169,60,0.28);color:#f3d295;
+  padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none}
+.msg{font-size:13px;color:var(--ok)}.msg.err{color:var(--err)}
+pre{background:var(--deep);border:1px solid var(--line);padding:16px;border-radius:12px;
+  white-space:pre-wrap;overflow-wrap:anywhere;font:400 12px/1.6 var(--mono);color:var(--text-2);
+  max-height:600px;overflow:auto;margin:0}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .shell{padding:0 16px 24px}
+  .setting{grid-template-columns:1fr}
+  input[type=text],input[type=number],input[type=password],select{width:100%;min-width:0}
+  .state-pill{margin-left:0}
+}
+</style></head><body><div class="shell">
+<header>
+  <div class="brand">''' + _LOGO_SVG + '''<span class="brand-name">RaidNode</span>
+    <span class="state-pill"><span class="dot" id="stateDot"></span><span id="stateLabel">Stopped</span></span>
+  </div>
+  <button class="quiet" id="logoutBtn" onclick="logout()">Sign out</button>
+</header>
+<nav class="tabs" aria-label="Dashboard sections">
   <button class="tab active" data-tab="control" onclick="showTab('control')">Control</button>
   <button class="tab" data-tab="settings" onclick="showTab('settings')">Settings</button>
   <button class="tab" data-tab="logs" onclick="showTab('logs')">Logs</button>
 </nav>
 <section id="tab-control" class="panel active">
-  <div class="row" style="margin-bottom:12px">
-    <button class="p" onclick="act('start')">Start</button>
-    <button onclick="act('pause')">Pause</button>
-    <button onclick="act('resume')">Resume</button>
-    <button onclick="act('stop')">Stop</button>
-    <button onclick="backoff()">Back off 20 min</button>
+  <div class="toolbar">
+    <div class="btn-group">
+      <button class="primary" onclick="act('start')">Start</button>
+      <button onclick="act('pause')">Pause</button>
+      <button onclick="act('resume')">Resume</button>
+      <button onclick="act('stop')">Stop</button>
+      <button class="quiet" onclick="backoff()">Back off 20m</button>
+    </div>
+    <p class="summary-text" id="status">Connecting to node</p>
   </div>
-  <div id="status" class="card">Loading...</div>
-  <img id="shot" alt="Emulator screen">
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Attacks</div><div class="stat-val" id="stAttacks">—</div><div class="stat-meta" id="stElapsed">Session 00:00:00</div></div>
+    <div class="stat"><div class="stat-label">Gold gained</div><div class="stat-val" id="stGold">—</div><div class="stat-meta">This session</div></div>
+    <div class="stat"><div class="stat-label">Elixir gained</div><div class="stat-val" id="stElixir">—</div><div class="stat-meta">This session</div></div>
+    <div class="stat"><div class="stat-label">Dark gained</div><div class="stat-val" id="stDark">—</div><div class="stat-meta">This session</div></div>
+  </div>
+  <div class="viewport">
+    <div class="viewport-bar"><span>Live feed · 1600×900</span><span id="feedTs">Waiting for frame</span></div>
+    <img id="shot" alt="Android device screen">
+  </div>
 </section>
 <section id="tab-settings" class="panel">
-  <div id="lockBanner" class="banner">Bot is running — stop the bot before editing settings.</div>
-  <div class="row" style="margin-bottom:12px">
-    <input type="text" id="filter" placeholder="Filter settings..." oninput="renderSettings()">
-    <button class="p" id="saveBtn" onclick="saveSettings()">Save changes</button>
-    <span id="saveMsg" class="msg"></span>
+  <div id="lockBanner" class="banner">Bot is running — stop it before editing settings</div>
+  <div class="toolbar">
+    <div class="btn-group" style="flex:1;min-width:0">
+      <input type="text" id="filter" placeholder="Filter settings" oninput="renderSettings()" style="flex:1;max-width:320px">
+      <button class="primary" id="saveBtn" onclick="saveSettings()">Save changes</button>
+      <span id="saveMsg" class="msg" role="status"></span>
+    </div>
   </div>
-  <div id="settingsWrap">Loading settings...</div>
+  <div id="settingsWrap">Loading settings</div>
 </section>
 <section id="tab-logs" class="panel">
-  <div class="row" style="margin-bottom:10px">
-    <button class="s" onclick="refreshLog()">Refresh</button>
+  <div class="toolbar">
+    <span class="summary-text">Latest 80 lines from the active session log</span>
+    <button class="quiet" onclick="refreshLog()">Refresh</button>
   </div>
   <pre id="log"></pre>
 </section>
+</div>
 <script>
 let catalog=null,settings={},dirty={},running=false;
+const fmt=n=>typeof n==='number'?n.toLocaleString():'—';
 function showTab(name){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name));
@@ -152,17 +254,28 @@ async function refresh(){
   try{
     const s=await (await api('/api/status')).json();
     running=Boolean(s.running);
-    document.getElementById('status').textContent=s.text;
+    const dot=document.getElementById('stateDot'),lbl=document.getElementById('stateLabel');
+    if(!running){dot.className='dot';lbl.textContent='Stopped';}
+    else if(s.backing_off_seconds>0){dot.className='dot hold';lbl.textContent='Hold '+Math.ceil(s.backing_off_seconds/60)+'m';}
+    else if(s.paused){dot.className='dot paused';lbl.textContent='Paused';}
+    else{dot.className='dot running';lbl.textContent='Running';}
+    document.getElementById('status').textContent=s.text||'';
+    document.getElementById('stAttacks').textContent='attacks' in s?fmt(s.attacks):'—';
+    document.getElementById('stGold').textContent='gold' in s?fmt(s.gold):'—';
+    document.getElementById('stElixir').textContent='elixir' in s?fmt(s.elixir):'—';
+    document.getElementById('stDark').textContent='dark' in s?fmt(s.dark):'—';
+    if(s.elapsed)document.getElementById('stElapsed').textContent='Session '+s.elapsed;
     document.getElementById('lockBanner').style.display=running?'block':'none';
     const saveBtn=document.getElementById('saveBtn');if(saveBtn)saveBtn.disabled=running;
     document.getElementById('shot').src='/api/screenshot.png?_='+Date.now();
+    document.getElementById('feedTs').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   }catch(_){}
 }
 async function refreshLog(){
   try{document.getElementById('log').textContent=await (await api('/api/log')).text();}catch(_){}
 }
-async function act(a){await api('/api/'+a,{method:'POST'});setTimeout(refresh,1000);}
-async function backoff(){await api('/api/backoff?minutes=20',{method:'POST'});setTimeout(refresh,500);}
+async function act(a){await api('/api/'+a,{method:'POST'});setTimeout(refresh,800);}
+async function backoff(){await api('/api/backoff?minutes=20',{method:'POST'});setTimeout(refresh,400);}
 async function logout(){await fetch('/api/logout',{method:'POST',credentials:'same-origin'});location.reload();}
 async function loadSettings(){
   const [catR,setR]=await Promise.all([api('/api/catalog'),api('/api/settings')]);
@@ -170,7 +283,7 @@ async function loadSettings(){
 }
 function renderSettings(){
   const wrap=document.getElementById('settingsWrap');
-  if(!catalog){wrap.textContent='Loading...';return;}
+  if(!catalog){wrap.textContent='Loading settings';return;}
   const q=(document.getElementById('filter').value||'').trim().toLowerCase();
   wrap.innerHTML='';
   for(const [sec,items] of Object.entries(catalog)){
@@ -181,8 +294,10 @@ function renderSettings(){
     const h=document.createElement('div');h.className='sec-title';h.textContent=sec;card.appendChild(h);
     for(const it of vis){
       const row=document.createElement('div');row.className='setting';
-      const left=document.createElement('div');
-      const lbl=document.createElement('label');lbl.textContent=it.title||it.label||it.key;left.appendChild(lbl);
+      const left=document.createElement('div');left.className='setting-info';
+      const lbl=document.createElement('label');lbl.textContent=it.title||it.label||it.key;
+      const keyTag=document.createElement('span');keyTag.className='setting-key';keyTag.textContent=it.key;lbl.appendChild(keyTag);
+      left.appendChild(lbl);
       const help=document.createElement('div');help.className='help';help.textContent=it.help||'';left.appendChild(help);
       row.appendChild(left);
       const cur=it.key in dirty?dirty[it.key]:settings[it.key];
@@ -205,7 +320,7 @@ function renderSettings(){
       }else if(it.secret){
         ctl=document.createElement('input');ctl.type='password';
         const isSet=cur&&typeof cur==='object'&&cur.set;
-        ctl.placeholder=isSet?'(configured — leave blank to keep)':'(not set)';
+        ctl.placeholder=isSet?'Configured (leave blank to keep)':'Not set';
         ctl.onchange=()=>{if(ctl.value!=='')dirty[it.key]=ctl.value;else delete dirty[it.key];};
       }else{
         ctl=document.createElement('input');ctl.type='text';ctl.value=cur??'';
@@ -218,13 +333,13 @@ function renderSettings(){
 }
 async function saveSettings(){
   const msg=document.getElementById('saveMsg');msg.className='msg';msg.textContent='';
-  if(!Object.keys(dirty).length){msg.textContent='No changes to save.';return;}
+  if(!Object.keys(dirty).length){msg.textContent='No changes to save';return;}
   try{
     const r=await api('/api/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(dirty)});
     const d=await r.json();
     if(!r.ok){msg.className='msg err';msg.textContent=d.error||'Save failed';return;}
-    settings=d;dirty={};renderSettings();msg.textContent='Saved.';
+    settings=d;dirty={};renderSettings();msg.textContent='Saved';
   }catch(_){msg.className='msg err';msg.textContent='Request failed';}
 }
 refresh();refreshLog();setInterval(refresh,5000);setInterval(refreshLog,5000);
