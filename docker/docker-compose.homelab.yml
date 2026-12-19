@@ -25,7 +25,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.bot
-    image: clash-rekt-bot:homelab
+    image: raidnode:homelab
     container_name: crb-bot
     restart: unless-stopped
     depends_on:
