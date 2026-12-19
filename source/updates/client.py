@@ -49,8 +49,15 @@ def is_git_checkout():
     return (ROOT / '.git').exists()
 
 
+def updater_disabled() -> bool:
+    """Return True when CRB_DISABLE_UPDATER disables upstream update checks/downloads."""
+    return (os.environ.get('CRB_DISABLE_UPDATER') or '').strip().lower() in ('1', 'true', 'yes')
+
+
 def supported():
     """Updates are handled by the main app only (not by farm instances started from it)."""
+    if updater_disabled():
+        return False
     return not os.environ.get('CRB_INSTANCE_DIR')
 
 

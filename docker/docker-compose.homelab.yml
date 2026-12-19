@@ -1,0 +1,53 @@
+services:
+  redroid:
+    # Clash of Clans on x86_64 requires an image built with libhoudini (ARM translation)
+    # and GApps (Play Store / Supercell ID). Set REDROID_IMAGE in docker/.env to a pinned tag.
+    image: ${REDROID_IMAGE:-redroid/redroid:13.0.0-latest}
+    container_name: crb-redroid
+    restart: unless-stopped
+    privileged: true
+    mem_limit: 4g
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "127.0.0.1:5555:5555"
+    volumes:
+      - ./data/redroid:/data
+    command:
+      - androidboot.redroid_width=1600
+      - androidboot.redroid_height=900
+      - androidboot.redroid_dpi=300
+      - androidboot.redroid_gpu_mode=host
+    networks:
+      - botnet
+
+  bot:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.bot
+    image: clash-rekt-bot:homelab
+    container_name: crb-bot
+    restart: unless-stopped
+    depends_on:
+      - redroid
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8765:8765"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      QT_QPA_PLATFORM: offscreen
+      CRB_EMULATOR_HOST: ${CRB_EMULATOR_HOST:-redroid}
+      CRB_EMULATOR_PORT: ${CRB_EMULATOR_PORT:-5555}
+      CRB_DISABLE_UPDATER: ${CRB_DISABLE_UPDATER:-1}
+      CRB_WEB_PORT: ${CRB_WEB_PORT:-8765}
+    volumes:
+      - ./data/bot/profiles:/app/runtime/profiles
+      - ./data/bot/logs:/app/runtime/logs
+    networks:
+      - botnet
+
+networks:
+  botnet:
+    driver: bridge

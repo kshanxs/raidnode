@@ -50,6 +50,8 @@ def _finish_update_first():
     killed updater) or undo one that did not start (source/updates/engine.py)."""
     if os.environ.get("CRB_INSTANCE_DIR"):
         return                                     # extra bots of a farm: the main app handles updates
+    if os.environ.get("CRB_DISABLE_UPDATER", "").strip().lower() in ("1", "true", "yes"):
+        return
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("crb_update_engine", SOURCE / "updates" / "engine.py")
@@ -134,6 +136,22 @@ def _install_worker_hooks():
         cls._diag_wrapped = True
 
 
+def apply_emulator_env():
+    """Apply CRB_EMULATOR_HOST / CRB_EMULATOR_PORT overrides via adb before app startup."""
+    host = (os.environ.get("CRB_EMULATOR_HOST") or "").strip()
+    port = (os.environ.get("CRB_EMULATOR_PORT") or "").strip()
+    if not host and not port:
+        return
+    try:
+        import adb
+        if host:
+            adb.set_host(host)
+        if port:
+            adb.set_port(port)
+    except Exception as exc:
+        diag("ENV", f"could not apply emulator env overrides: {exc}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--autostart", action="store_true")
@@ -151,6 +169,7 @@ def main():
         os.environ["CRB_WEB_PORT"] = str(opts.web_port)
     sys.argv = sys.argv[:1]  # keep Qt from seeing our flags
     _open_diagnostics()
+    apply_emulator_env()
 
     from PySide6.QtCore import QTimer, qInstallMessageHandler, QtMsgType
 
