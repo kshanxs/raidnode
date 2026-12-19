@@ -6,6 +6,7 @@
 # authentication uses HttpOnly SameSite=Strict session cookies or Authorization: Bearer headers.
 # `run_bot.py --headless` starts the bot with no window and this page as its only face.
 import hmac
+import ipaddress
 import json
 import math
 import os
@@ -267,6 +268,53 @@ def _revoke_session(token):
         _server['sessions'].discard(token)
 
 
+_LOOPBACK_HOSTS = frozenset({'127.0.0.1', 'localhost', '::1'})
+
+
+def _parse_host_header(raw_host):
+    """Return lowercase hostname without port (handles IPv6 brackets), or ''."""
+    raw = (raw_host or '').strip().lower()
+    if not raw:
+        return ''
+    if raw.startswith('['):
+        end = raw.find(']')
+        return raw[1:end] if end != -1 else ''
+    return raw.rsplit(':', 1)[0] if raw.count(':') == 1 else raw
+
+
+def _host_allowed(raw_host, bind_host):
+    host = _parse_host_header(raw_host)
+    if not host:
+        return False
+    extra = {h.strip().lower() for h in os.environ.get('CRB_WEB_ALLOWED_HOSTS', '').split(',') if h.strip()}
+    if host in _LOOPBACK_HOSTS or host in extra:
+        return True
+    if bind_host != '0.0.0.0':
+        return False
+    if host.endswith('.local'):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        return False
+
+
+def _cross_site_request(headers):
+    sfs = (headers.get('Sec-Fetch-Site') or '').strip().lower()
+    if sfs in ('cross-site', 'same-site'):
+        return True
+    origin = (headers.get('Origin') or '').strip()
+    if origin:
+        if origin.lower() == 'null':
+            return True
+        origin_host = (urlparse(origin).hostname or '').lower()
+        req_host = _parse_host_header(headers.get('Host', ''))
+        if not origin_host or not req_host or origin_host != req_host:
+            return True
+    return False
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'RaidNode'
 
@@ -345,6 +393,14 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         path = url.path
         password = self._password()
+        with _lock:
+            bind_host = _server['host']
+
+        if not _host_allowed(self.headers.get('Host', ''), bind_host):
+            return self._send_json(403, {'error': 'Host header not allowed'})
+
+        if method in ('POST', 'PATCH', 'PUT', 'DELETE') and _cross_site_request(self.headers):
+            return self._send_json(403, {'error': 'Cross-site request blocked'})
 
         # Never accept ?t=<password> query-string auth.
         if password and 't' in query:
