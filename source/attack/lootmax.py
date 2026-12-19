@@ -43,6 +43,7 @@ LATE_SPELLS = ('spell_revive', 'spell_recall', 'spell_overgrowth')
 REPLAY_ARMY = ('11 Electro Dragons; Archer Queen, Barbarian King, Grand Warden, Minion Prince (with pets); '
                '11 Earthquake, 2 Freeze, 1 Totem; any siege machine')
 DEFAULT_TARGET = 50
+DEFAULT_MIN_BATTLE_SECONDS = 10
 MAX_BATTLE_SECONDS = 170
 
 
@@ -635,15 +636,80 @@ def run_attack(adb, vision, active_config=None):
     return NAME
 
 
+def should_exit_early(
+    elapsed_s: float,
+    stars: int,
+    damage: int | None,
+    target_damage: int,
+    remaining_loot: int | None = None,
+    baseline_loot_per_s: float | None = None,
+    min_battle_s: float = 10.0,
+    loot_rate_per_s: float | None = None,
+) -> tuple[bool, str]:
+    """Decide whether to end a Lootmax battle early after at least 1 star is secured."""
+    if stars < 1:
+        return False, ''
+    if damage is not None and damage >= target_damage:
+        return True, f'{damage}% and {stars} star(s): loot taken'
+    if baseline_loot_per_s is not None and baseline_loot_per_s > 0 and loot_rate_per_s is not None:
+        if elapsed_s >= min_battle_s and loot_rate_per_s < baseline_loot_per_s:
+            return True, (f'yield {loot_rate_per_s:.0f}/s below pace {baseline_loot_per_s:.0f}/s '
+                          f'at {elapsed_s:.1f}s ({stars} star)')
+    return False, ''
+
+
+def _baseline_loot_rate(cfg):
+    """Return (baseline_loot_per_s, full_map, dark_weight) from smart.economy, or (None, {}, weight)."""
+    weight = int((cfg or {}).get('SMART_ECON_DARK_WEIGHT', 60) or 60)
+    try:
+        from smart import economy, spend
+        full = spend.full()
+        rule = economy.plan(cfg or {}, full)
+        if not rule:
+            return None, full, weight
+        per_hour = float(rule.get('per_hour', 0) or 0)
+        rule_weight = int(rule.get('weight', weight) or weight)
+        return (per_hour / 3600.0 if per_hour > 0 else None), full, rule_weight
+    except Exception:
+        return None, {}, weight
+
+
+def _read_available_loot_worth(vision, full, dark_weight):
+    """Read current available loot in gold-equivalents via vision.detect_loot(), or None."""
+    try:
+        loot = vision.detect_loot()
+    except Exception:
+        return None
+    if not loot or len(loot) < 3:
+        return None
+    gold, elixir, dark = loot[0], loot[1], loot[2]
+    if gold is None or elixir is None or dark is None:
+        return None
+    full = full or {}
+    return ((0 if full.get('gold') else int(gold))
+            + (0 if full.get('elixir') else int(elixir))
+            + (0 if full.get('dark') else int(dark) * dark_weight))
+
+
 def _finish(vision, cfg, human):
     """Wait for 1 star + the target damage (randomised), then end the battle like a player would."""
     import battle_end
+    cfg = cfg or {}
     base = int(cfg.get('LOOTMAX_TARGET_DAMAGE', DEFAULT_TARGET) or DEFAULT_TARGET)
     target = base + (random.randint(0, 6) if human else 0)
+    dynamic_exit = bool(cfg.get('LOOTMAX_DYNAMIC_EXIT', False))
+    raw_min_s = cfg.get('LOOTMAX_MIN_BATTLE_SECONDS', DEFAULT_MIN_BATTLE_SECONDS)
+    min_battle_s = float(DEFAULT_MIN_BATTLE_SECONDS if raw_min_s is None else raw_min_s)
+    baseline_loot_per_s, full, dark_weight = _baseline_loot_rate(cfg) if dynamic_exit else (None, {}, 60)
     _log(f'ending at {target}% with 1 star')
     start = last_change = time.time()
     last = None
     stall = random.uniform(18, 28) if human else 22
+    loot_samples = []
+    if dynamic_exit and baseline_loot_per_s is not None:
+        initial_loot = _read_available_loot_worth(vision, full, dark_weight)
+        if initial_loot is not None:
+            loot_samples.append((start, initial_loot))
     while time.time() - start < MAX_BATTLE_SECONDS:
         _pause(1.0, 2.2, human)
         screen = vision.grab()
@@ -655,15 +721,38 @@ def _finish(vision, cfg, human):
                 _log('battle over on its own')
                 return
             continue
+        now = time.time()
         damage = battle_end.read_damage(vision, screen)
         stars = battle_end.count_stars(vision, screen)
         if damage != last:
-            last, last_change = damage, time.time()
-        if damage is not None and damage >= target and stars >= 1:
+            last, last_change = damage, now
+        curr_loot = None
+        loot_rate_per_s = None
+        if dynamic_exit and baseline_loot_per_s is not None:
+            curr_loot = _read_available_loot_worth(vision, full, dark_weight)
+            if curr_loot is not None:
+                loot_samples.append((now, curr_loot))
+                while len(loot_samples) > 2 and now - loot_samples[1][0] >= 4.0:
+                    loot_samples.pop(0)
+                if len(loot_samples) >= 2:
+                    dt = now - loot_samples[0][0]
+                    if dt > 0:
+                        loot_rate_per_s = max(0.0, (loot_samples[0][1] - curr_loot) / dt)
+        exit_now, reason = should_exit_early(
+            elapsed_s=now - start,
+            stars=stars,
+            damage=damage,
+            target_damage=target,
+            remaining_loot=curr_loot,
+            baseline_loot_per_s=baseline_loot_per_s,
+            min_battle_s=min_battle_s,
+            loot_rate_per_s=loot_rate_per_s,
+        )
+        if exit_now:
             _pause(0.4, 3.0, human)                     # a player watches a moment before leaving
-            battle_end._end_battle(vision, f'{damage}% and {stars} star(s): loot taken')
+            battle_end._end_battle(vision, reason)
             return
-        if damage is not None and damage >= 40 and time.time() - last_change > stall:
+        if damage is not None and damage >= 40 and now - last_change > stall:
             battle_end._end_battle(vision, f'damage stuck at {damage}% for {int(stall)} s')
             return
     _log('time limit reached, leaving the battle to finish')
