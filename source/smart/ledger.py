@@ -15,6 +15,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from utils.runtime_paths import resolve_writable_path
@@ -215,6 +216,42 @@ def seed_from_logs():
         _cache['entries'] = None
         _log(f'Imported {count} attack(s) from the session logs')
     return count
+
+
+def _as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def hourly_summary(hours=24, now=None, rows=None):
+    """Attacks and loot per local hour for the last `hours` hours (1..168), oldest first, empty hours as 0."""
+    hours = max(1, min(168, _as_int(hours)))
+    now = now or datetime.now()
+    first = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=hours - 1)
+    buckets = {}
+    for i in range(hours):
+        start = first + timedelta(hours=i)
+        key = start.strftime('%Y-%m-%d %H:00')
+        buckets[key] = {'hour': start.strftime('%H:00'), 'bucket': key,
+                        'attacks': 0, 'gold': 0, 'elixir': 0, 'dark': 0, 'stars': 0}
+    for e in entries() if rows is None else rows:
+        if not isinstance(e, dict) or e.get('type') != 'attack':
+            continue
+        try:
+            at = datetime.strptime(e.get('at'), '%Y-%m-%d %H:%M:%S')
+        except (TypeError, ValueError):
+            continue
+        row = buckets.get(at.strftime('%Y-%m-%d %H:00'))
+        if row is None:
+            continue
+        won = e.get('won') if isinstance(e.get('won'), (list, tuple)) else ()
+        row['attacks'] += 1
+        row['stars'] += _as_int(e.get('stars'))
+        for i, name in enumerate(RESOURCES):
+            row[name] += _as_int(won[i]) if i < len(won) else 0
+    return list(buckets.values())
 
 
 def summary_text():
