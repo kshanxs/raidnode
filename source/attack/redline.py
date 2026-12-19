@@ -9,6 +9,12 @@
 # The ground colour is sampled per frame (sceneries differ). Decorations and obstacles can stop a
 # ray early, which only moves that point a little outwards (still deployable). The result is a depth
 # (px from the outer edge) for DEPTH_SAMPLES positions along every edge.
+import math
+import os
+import re
+import time
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -231,3 +237,57 @@ def shift_point(edge_index, depths, point):
 
 
 _LINE_KERNELS[:] = [_line_kernel(1), _line_kernel(-1)]
+_LAST_BAD_SAVE_TS: float | None = None
+_VALIDATE_SAMPLES = 24
+
+
+def validate_depths(
+    depths: dict[int, list[float]] | None,
+    th_pos: tuple[int, int] | None,
+    min_plausible_px: int = 140,
+) -> bool:
+    """Return True if detected red-line depths are plausibly far from the Town Hall."""
+    if not depths or th_pos is None:
+        return False
+    found_valid = False
+    for edge_idx, samples in depths.items():
+        if not isinstance(edge_idx, int) or not (0 <= edge_idx < len(FOUR_SIDES)) or not samples:
+            continue
+        found_valid = True
+        for i in range(_VALIDATE_SAMPLES + 1):
+            x, y = point_on_line(edge_idx, samples, i / _VALIDATE_SAMPLES)
+            if math.hypot(x - th_pos[0], y - th_pos[1]) < min_plausible_px:
+                return False
+    return found_valid
+
+
+def _bad_redline_dir() -> Path:
+    try:
+        from utils.runtime_paths import resolve_writable_path
+        if os.environ.get('APP_LAUNCH_DIR'):
+            return Path(resolve_writable_path('logs')) / 'redline_bad'
+    except Exception:
+        pass
+    return Path(__file__).resolve().parents[2] / 'runtime' / 'logs' / 'redline_bad'
+
+
+def save_bad_redline(frame, tag: str = 'bad', min_interval_s: float = 600.0) -> str | None:
+    """Save a rate-limited diagnostic PNG to runtime/logs/redline_bad/ when redline fails."""
+    global _LAST_BAD_SAVE_TS
+    if frame is None or getattr(frame, 'size', 0) == 0:
+        return None
+    now = time.monotonic()
+    if _LAST_BAD_SAVE_TS is not None and min_interval_s > 0 and (now - _LAST_BAD_SAVE_TS) < min_interval_s:
+        return None
+    safe_tag = re.sub(r'[^A-Za-z0-9_-]+', '_', str(tag or 'bad')).strip('_') or 'bad'
+    stamp = f"{time.strftime('%Y%m%d_%H%M%S')}_{int(time.time() * 1000) % 1000:03d}"
+    try:
+        out_dir = _bad_redline_dir()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f'{stamp}_{safe_tag}.png'
+        if not cv2.imwrite(str(out_path), frame):
+            return None
+        _LAST_BAD_SAVE_TS = now
+        return str(out_path)
+    except Exception:
+        return None

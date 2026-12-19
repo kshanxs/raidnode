@@ -14,6 +14,12 @@ def crop(screen, box):
     return screen[y1:y2, x1:x2]
 
 
+try:
+    from coords import scale_box as scale_box, scale_point as scale_point
+except ImportError:
+    from .coords import scale_box as scale_box, scale_point as scale_point
+
+
 HOME_UPGRADES_BUTTON = (753, 57)
 HOME_ATTACK_BUTTON = (104, 791)
 HOME_FIND_BATTLE_BUTTON = (265, 662)

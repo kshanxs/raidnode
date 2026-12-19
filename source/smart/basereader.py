@@ -7,7 +7,7 @@
 # actually be dropped) and takes the edge whose deploy line comes closest to the Town Hall.
 from attack import redline
 from attack.attacklogic import closest_side_index
-from attack.geometry import FOUR_SIDES, THREE_SIDES
+from attack.geometry import THREE_SIDES
 
 # THREE_SIDES[i] is the same edge as FOUR_SIDES[j] (drawn in the other direction)
 THREE_TO_FOUR = {0: 3, 1: 2, 2: 1}
@@ -16,9 +16,7 @@ MIN_GAIN_PX = 40               # a different side must be at least this much sho
 SAMPLES = 24
 
 
-def side_distances(frame, th_pos):
-    """{three-side index: px from the Town Hall to the nearest deploy point on that edge} or None."""
-    depths = redline.detect(frame)
+def _distances_from_depths(depths, th_pos):
     if not depths:
         return None
     out = {}
@@ -34,9 +32,16 @@ def side_distances(frame, th_pos):
     return out or None
 
 
+def side_distances(frame, th_pos):
+    """{three-side index: px from the Town Hall to the nearest deploy point on that edge} or None."""
+    return _distances_from_depths(redline.detect(frame), th_pos)
+
+
 def entry_point(cfg, vision, th_pos):
     """A point that makes the strategy choose the edge with the shortest real path, or None."""
-    distances = side_distances(vision.grab(), th_pos)
+    frame = vision.grab()
+    depths = redline.detect(frame)
+    distances = _distances_from_depths(depths, th_pos)
     if not distances:
         return None
     names = {0: 'bottom right', 1: 'top right', 2: 'top left'}
@@ -45,8 +50,11 @@ def entry_point(cfg, vision, th_pos):
     default = closest_side_index(th_pos, THREE_SIDES)
     # FIX (17 Nov): a deploy line closer to the Town Hall than its own building ring is a misread
     # (seen: "top right 24 px"): the bot then attacked from a side where the base covers the edge.
-    if distances[best] < MIN_PLAUSIBLE_PX:
+    three_depths = {four: depths[four] for four in THREE_TO_FOUR.values() if four in depths}
+    if not redline.validate_depths(three_depths, th_pos, min_plausible_px=MIN_PLAUSIBLE_PX):
         print(f'[SMART] Entry side: the red line was not read reliably ({seen}); using the nearest edge')
+        if frame is not None:
+            redline.save_bad_redline(frame, tag='basereader')
         return None
     if best != default and distances.get(default, 1e9) - distances[best] < MIN_GAIN_PX:
         best = default                                  # not clearly better: keep the usual side
