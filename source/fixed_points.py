@@ -81,6 +81,9 @@ HOME_LIST_SCROLL_UP_SHORTEN_PX = 30
 HOME_STAR_BONUS_OKAY = (808, 765)
 HOME_GOLD_REGION = (1340, 33, 1524, 60)
 HOME_ELIXIR_REGION = (1340, 95, 1524, 122)
+# Follows the 62px vertical row cadence below LOOT_BAR_DARK_REGION (1345, 153, 1530, 159);
+# verify against a live screenshot on your emulator/resolution if dark reads return None.
+HOME_DARK_REGION = (1345, 156, 1524, 183)
 LOOT_BAR_GOLD_REGION = (1262, 30, 1525, 36)
 LOOT_BAR_ELIXIR_REGION = (1262, 92, 1525, 98)
 LOOT_BAR_DARK_REGION = (1345, 153, 1530, 159)

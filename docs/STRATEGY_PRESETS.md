@@ -18,7 +18,7 @@ $$E_{\text{daily}} = \text{StarBonus}_{\text{TH}} \times (1 + 0.06) + \text{WarO
 - **TH13 baseline:** `1,823 Shiny / 89.36 Glowy / 5.06 Starry` per day.
 - **TH19 baseline:** `2,806 Shiny / 131.22 Glowy / 9.18 Starry` per day.
 - **Time-to-max bottleneck:** `T_max = max(C_shiny / E_shiny, C_glowy / E_glowy, C_starry / E_starry)`
-- **Prospector Paradox:** Blacksmith gem baselines are `0.5g Shiny / 3g Glowy / 20g Starry`. Converting the 23h cap (`2,000 Shiny -> 2 Starry`) destroys 96% of gem-equivalent value (`1,000g -> 40g`), *but* lifts TH19 Starry income `9.18 -> 11.18/day` (cutting a 705-Starry Legendary grind from `76.8d -> 63.1d`). Use `clashify.app` (Equipment tab) to equalize bottlenecks.
+- **Prospector Paradox:** Blacksmith gem baselines are `0.5g Shiny / 3g Glowy / 20g Starry`. Converting the 23h cap (`2,000 Shiny -> 2 Starry`) destroys 96% of gem-equivalent value (`1,000g -> 40g`), *but* lifts TH19 Starry income `9.18 -> 11.18/day` (Starry floor drops `76.8d -> 63.1d`). **Trap:** converting every single day drops net Shiny to `806/day` and flips the Legendary bottleneck to Shiny (`99.0d` > `76.8d`!) — only convert surplus above `~1,265 Shiny/day` (use `clashify.app` to equalize bottlenecks).
 
 ### 2. Strategic Rushing Priority Order (`SMART_UPGRADE_ORDER = "strategic_rush"`)
 RaidNode ranks visible Build-menu rows in these tiers (ties broken by lowest cost first):
@@ -32,7 +32,7 @@ RaidNode ranks visible Build-menu rows in these tiers (ties broken by lowest cos
 8. **Heroes during war (7):** demoted when `SMART_WAR_AWARE_HEROES = true`
 9. **Walls (8):** overflow sink only — never a progression gate
 
-> **Squad Barracks trap:** Do **not** let `AUTO_UPGRADE_BUILDINGS` blindly max Squad Barracks early (~98 days wasted). Stop manually at the level that unlocks your primary war squad (e.g., Lvl 5 for Balloon Squad), or filter with `AUTO_UPGRADE_ONLY`.
+> **Squad Barracks trap:** Do **not** let `AUTO_UPGRADE_BUILDINGS` blindly max Squad Barracks early (~98 days wasted). Stop manually at the level that unlocks your primary war squad (e.g., Lvl 5 for Balloon Squad), and set `"AUTO_UPGRADE_EXCLUDE": "squad barracks"` once unlocked.
 
 ### 3. Farming Meta: 250M+/Hour Barch Squad
 $$\text{Loot/Hr} = \left(\frac{3{,}600}{t_{\text{attack}} + t_{\text{search}}}\right) \times \left(\text{LeagueBonus} + \text{OuterLoot}\right)$$
@@ -70,6 +70,7 @@ RaidNode's templates require **`1600×900` at `300 DPI`** (unlike some Windows-o
   "SMART_NEVER_IDLE": true,
   "SMART_WAR_AWARE_HEROES": true,
   "AUTO_UPGRADE_BUILDINGS": true,
+  "AUTO_UPGRADE_EXCLUDE": "squad barracks",
   "AUTO_UPGRADE_LAB": true,
   "AUTO_UPGRADE_PETS": true,
   "AUTO_UPGRADE_KEEP_BUILDERS": 0,
@@ -101,6 +102,7 @@ RaidNode's templates require **`1600×900` at `300 DPI`** (unlike some Windows-o
   "SMART_WAR_AWARE_HEROES": true,
   "SMART_OCR_CONSENSUS_FRAMES": 3,
   "AUTO_UPGRADE_BUILDINGS": true,
+  "AUTO_UPGRADE_EXCLUDE": "squad barracks",
   "AUTO_UPGRADE_LAB": true,
   "AUTO_UPGRADE_EQUIPMENT": false,
   "RANKED_ATTACKS_ENABLED": true,
@@ -126,6 +128,7 @@ RaidNode's templates require **`1600×900` at `300 DPI`** (unlike some Windows-o
   "SMART_UPGRADE_ORDER": "cheapest",
   "SMART_WAR_AWARE_HEROES": true,
   "AUTO_UPGRADE_BUILDINGS": true,
+  "AUTO_UPGRADE_EXCLUDE": "squad barracks",
   "AUTO_UPGRADE_LAB": true,
   "AUTO_UPGRADE_KEEP_BUILDERS": 1,
   "AUTO_UPGRADE_PRIORITY": "walls",
@@ -163,7 +166,18 @@ RaidNode's templates require **`1600×900` at `300 DPI`** (unlike some Windows-o
 }
 ```
 
-> **Note:** RaidNode currently reads Home **Gold** and **Elixir** counters directly via `vision.read_loot()`. `DONATE_REFILL_MIN_DARK` is registered and enforced by `donate.needs_refill()` / `refill_complete()` once a live dark-elixir counter value is supplied.
+> **Note:** RaidNode now reads Home **Gold**, **Elixir**, and **Dark Elixir** via `vision.read_home_resources()` (using `HOME_DARK_REGION` in `source/fixed_points.py`, which follows the 62px row cadence under `LOOT_BAR_DARK_REGION`). If Dark Elixir returns `None` on your emulator resolution, verify `HOME_DARK_REGION` against a live screenshot; `None` is safely ignored so it never triggers a false refill.
+
+### Calculator CLI
+Run the exact TH19 formulas offline with your live patch constants:
+
+```bash
+python3 tools/progression_calc.py cwl --builders 6 --hammer-days 16 --event-mult 0.5 --gp-mult 0.8
+python3 tools/progression_calc.py helper --gems 500 --event-mult 1.0
+python3 tools/progression_calc.py loot --t-attack 15 --t-search 5 --league-bonus 823000 --outer-loot 600000
+python3 tools/progression_calc.py ore-ttm --shiny-cost 79760 --glowy-cost 5100 --starry-cost 705 \
+  --shiny-day 2806 --glowy-day 131.22 --starry-day 9.18
+```
 
 ---
 

@@ -301,13 +301,16 @@ def card_allowed(cfg, kind, screen, card):
     if kind not in FILTER_KINDS:
         return True
     wanted = [w.strip() for w in str(cfg.get('AUTO_UPGRADE_ONLY', '') or '').split(',') if w.strip()]
-    if wanted:
+    excluded = [w.strip() for w in str(cfg.get('AUTO_UPGRADE_EXCLUDE', '') or '').split(',') if w.strip()]
+    if wanted or excluded:
         title = read_title(screen, card)
         if not title:
-            _say_once('no-title', 'Row names cannot be read (Tesseract missing?): "Only upgrade these" '
+            _say_once('no-title', 'Row names cannot be read (Tesseract missing?): upgrade name filter '
                                   'leaves every row alone')
             return False
-        if not name_matches(title, wanted):
+        if wanted and not name_matches(title, wanted):
+            return False
+        if excluded and name_matches(title, excluded):
             return False
     min_cost = int(cfg.get('AUTO_UPGRADE_MIN_COST', 0) or 0)
     if min_cost > 0 and cost_resource(screen, card) != 'dark':

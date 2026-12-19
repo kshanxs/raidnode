@@ -321,8 +321,11 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 # Donation-only mode: no attacks; keep the clan chat open and answer requests at once.
                 # With DONATE_STANDBY_REFILL on, farm until elixir recovers to 1.25x its minimum.
                 if cfg.get('DONATE_STANDBY_REFILL', False):
-                    _gold, elixir = vision.read_loot()
-                    resources = {'elixir': elixir, 'dark': None}
+                    if callable(getattr(vision, 'read_home_resources', None)):
+                        resources = vision.read_home_resources()
+                    else:
+                        _gold, elixir = vision.read_loot()
+                        resources = {'elixir': elixir, 'dark': None}
                     if not donate_refilling:
                         low_res = donate.needs_refill(cfg, resources)
                         if low_res:

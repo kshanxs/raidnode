@@ -313,6 +313,10 @@ SETTINGS = [
        'Leave empty for everything. Otherwise only Build menu rows whose name holds one of these words, '
        'e.g. "king, queen, warden" or "eagle, inferno". Also used on the Builder Base. Needs Tesseract '
        '(included with the installers).', depends_on='AUTO_UPGRADE_BUILDINGS'),
+    _s('AUTO_UPGRADE_EXCLUDE', 'Skip these upgrades (names, comma separated)', 'text', '', P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
+       'Comma-separated Build menu row names to leave alone, e.g. "squad barracks, guardian shrine" '
+       '(prevents auto-upgrades from burning months on low-priority targets). Also used on the Builder Base. '
+       'Needs Tesseract.', depends_on='AUTO_UPGRADE_BUILDINGS'),
     _s('AUTO_UPGRADE_MIN_COST', 'Skip upgrades cheaper than (gold/elixir)', 'int', 0, P, 'Pro: Auto Upgrades (first affordable upgrade in the game Build menu list)',
        '0 = off. Gold and elixir upgrades below this price are left alone, so builders go to the big '
        'ones. Dark elixir upgrades (heroes) are never held back by it.', depends_on='AUTO_UPGRADE_BUILDINGS',

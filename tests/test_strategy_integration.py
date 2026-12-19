@@ -2,11 +2,19 @@ from types import SimpleNamespace
 
 import defaults
 import farming
+import fixed_points as fp
+import vision as vision_mod
 from crb import settings_catalog
 from smart import planner
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+import progression_calc  # noqa: E402
 
 
 NEW_SETTING_DEFAULTS = {
+    'AUTO_UPGRADE_EXCLUDE': '',
     'WALL_START_FILL_PERCENT': 90,
     'AUTO_UPGRADE_PRIORITY': 'none',
     'BB_AUTO_SWITCH_ON_FULL': False,
@@ -152,3 +160,86 @@ def test_rest_work_check_launches_and_runs_due_tasks(monkeypatch):
 
     assert farming._run_rest_work_check(adb_stub, vision_stub, {}) == 'checked'
     assert [e[0] for e in events] == ['launch', 'safe_close', 'zoom_home', 'helperhut', 'upgrades']
+
+
+def test_card_allowed_respects_auto_upgrade_exclude(monkeypatch):
+    monkeypatch.setattr(planner, 'read_title', lambda _s, _c: 'Squad Barracks')
+    assert planner.card_allowed({'AUTO_UPGRADE_EXCLUDE': 'squad barracks'}, 'builders', None, (0, 50)) is False
+    assert planner.card_allowed({'AUTO_UPGRADE_EXCLUDE': 'guardian shrine'}, 'builders', None, (0, 50)) is True
+
+    # Fail closed if Tesseract cannot read titles while AUTO_UPGRADE_EXCLUDE is configured.
+    monkeypatch.setattr(planner, 'read_title', lambda _s, _c: '')
+    assert planner.card_allowed({'AUTO_UPGRADE_EXCLUDE': 'squad barracks'}, 'builders', None, (0, 50)) is False
+
+
+def test_vision_read_home_resources_single_grab(monkeypatch):
+    assert hasattr(fp, 'HOME_DARK_REGION')
+    v = object.__new__(vision_mod.Vision)
+    grabs = []
+    v.grab = lambda: grabs.append(1) or 'fake_screen'
+    reads = {
+        fp.HOME_GOLD_REGION: 12_345_678,
+        fp.HOME_ELIXIR_REGION: 9_876_543,
+        fp.HOME_DARK_REGION: 123_456,
+    }
+    monkeypatch.setattr(v, '_read_counter_digits', lambda _scr, reg: reads[reg])
+
+    res = v.read_home_resources()
+    assert res == {'gold': 12_345_678, 'elixir': 9_876_543, 'dark': 123_456}
+    assert len(grabs) == 1
+
+    # Unreadable dark counter returns None rather than 0.
+    reads[fp.HOME_DARK_REGION] = None
+    assert v.read_dark(screen='fake_screen') is None
+
+
+def test_progression_calc_matches_th19_baseline():
+    # CWL: Normal 6 builders = 9.0d (1.8 hrs/medal); Hammer Jam F2P = 18.0d (3.6); GP = 22.5d (4.5).
+    norm = progression_calc.cwl_potion_vs_hammer(builders=6, hammer_days=16, event_mult=1.0, gp_mult=1.0)
+    assert norm['potion_days_per_120_medals'] == 9.0
+    assert norm['potion_hrs_per_medal'] == 1.8
+    assert norm['winner'] == 'hammer'
+
+    hj_f2p = progression_calc.cwl_potion_vs_hammer(builders=6, hammer_days=16, event_mult=0.5, gp_mult=1.0)
+    assert hj_f2p['potion_days_per_120_medals'] == 18.0
+    assert hj_f2p['potion_hrs_per_medal'] == 3.6
+    assert hj_f2p['winner'] == 'builder_potions'
+    assert hj_f2p['potion_advantage_pct'] == 12.5
+
+    hj_gp = progression_calc.cwl_potion_vs_hammer(builders=6, hammer_days=16, event_mult=0.5, gp_mult=0.8)
+    assert hj_gp['potion_days_per_120_medals'] == 22.5
+    assert hj_gp['potion_hrs_per_medal'] == 4.5
+    assert hj_gp['potion_advantage_pct'] == 40.62
+
+    # Helper Hut break-even: 0.6 * G base, 1.2 * G in Hammer Jam.
+    assert progression_calc.helper_break_even_days(500, event_mult=1.0) == 300.0
+    assert progression_calc.helper_break_even_days(500, event_mult=0.5) == 600.0
+    assert progression_calc.helper_break_even_days(750, event_mult=1.0) == 450.0
+    assert progression_calc.helper_break_even_days(1000, event_mult=1.0) == 600.0
+
+    # Prospector Shiny -> Starry destroys 96% gem-equivalent value.
+    arb = progression_calc.prospector_shiny_to_starry(2000, 2)
+    assert arb['gem_in'] == 1000.0
+    assert arb['gem_out'] == 40.0
+    assert arb['value_destroyed_pct'] == 96.0
+
+    # TH19 Legendary ore time-to-max is Starry-bottlenecked at ~76.8d.
+    ttm = progression_calc.ore_time_to_max(79760, 5100, 705, 2806, 131.22, 9.18)
+    assert ttm['bottleneck'] == 'starry'
+    assert round(ttm['max_days'], 1) == 76.8
+
+    # Naive 2,000 Shiny/day Prospector conversion leaves only 806 Shiny/day, flipping the
+    # bottleneck to Shiny (99.0d — worse than 76.8d!).
+    ttm_naive = progression_calc.ore_time_to_max(79760, 5100, 705, 806, 131.22, 11.18)
+    assert ttm_naive['bottleneck'] == 'shiny'
+    assert round(ttm_naive['max_days'], 1) == 99.0
+
+    # Equalized conversion (keeping >= 1,265 Shiny/day) achieves the 63.1d Starry floor.
+    ttm_balanced = progression_calc.ore_time_to_max(79760, 5100, 705, 1300, 131.22, 11.18)
+    assert ttm_balanced['bottleneck'] == 'starry'
+    assert round(ttm_balanced['max_days'], 1) == 63.1
+
+    # Loot/hr and Ranked medals formulas.
+    lph = progression_calc.loot_per_hour(15, 5, 823_000, 600_000)
+    assert round(lph / 1_000_000, 1) == 256.1
+    assert progression_calc.ranked_medals(500, 300, 1000, 200) == 160.0

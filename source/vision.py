@@ -698,41 +698,59 @@ class Vision:
 
     # ------------------------------------------------------------------ loot / digit reading
 
-    def read_loot(I):
+    def _read_counter_digits(self, screen, region):
+        """Read white counter glyphs inside `region`; returns int or None when no digits match."""
+        x1, y1, x2, y2 = region
+        roi = screen[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        lower = np.array([0, 0, 200])
+        upper = np.array([180, 60, 255])
+        mask = cv2.inRange(hsv, lower, upper)
+        mask = cv2.resize(mask, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_LINEAR)
+        _, mask = cv2.threshold(mask, 180, 255, cv2.THRESH_BINARY)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        boxes = []
+        for c in contours:
+            x, y, w, h = cv2.boundingRect(c)
+            if h > 12 and w > 4:
+                boxes.append((x, y, w, h))
+        boxes.sort(key=lambda b: b[0])
+        text = ''
+        for x, y, w, h in boxes:
+            glyph = mask[y:y + h, x:x + w]
+            glyph = cv2.copyMakeBorder(glyph, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=0)
+            digit = self.match_digit(glyph)
+            text += digit
+        return int(text) if text else None
+
+    def read_loot(self, screen=None):
         """Home-village gold/elixir counters (top-right) via white-glyph segmentation + digit templates."""
-        screen = I.grab()
-        gold_region = fp.HOME_GOLD_REGION
-        elixir_region = fp.HOME_ELIXIR_REGION
-
-        def A(region):
-            x1, y1, x2, y2 = region
-            roi = screen[y1:y2, x1:x2]
-            hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-            lower = np.array([0, 0, 200])
-            upper = np.array([180, 60, 255])
-            mask = cv2.inRange(hsv, lower, upper)
-            mask = cv2.resize(mask, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_LINEAR)
-            _, mask = cv2.threshold(mask, 180, 255, cv2.THRESH_BINARY)
-            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            boxes = []
-            for c in contours:
-                x, y, w, h = cv2.boundingRect(c)
-                if h > 12 and w > 4:
-                    boxes.append((x, y, w, h))
-            boxes.sort(key=lambda b: b[0])
-            text = ''
-            for x, y, w, h in boxes:
-                glyph = mask[y:y + h, x:x + w]
-                glyph = cv2.copyMakeBorder(glyph, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=0)
-                digit = I.match_digit(glyph)
-                text += digit
-            return int(text) if text else 0
-
-        gold = A(gold_region)
-        elixir = A(elixir_region)
+        if screen is None:
+            screen = self.grab()
+        gold = self._read_counter_digits(screen, fp.HOME_GOLD_REGION) or 0
+        elixir = self._read_counter_digits(screen, fp.HOME_ELIXIR_REGION) or 0
         if VISION_DEBUG:
             print(f'[VISION] LootGold:{gold} Elixir:{elixir}')
         return gold, elixir
+
+    def read_dark(self, screen=None):
+        """Home-village dark elixir counter (top-right). Returns None when unreadable."""
+        if screen is None:
+            screen = self.grab()
+        dark = self._read_counter_digits(screen, fp.HOME_DARK_REGION)
+        if VISION_DEBUG:
+            print(f'[VISION] LootDark:{dark}')
+        return dark
+
+    def read_home_resources(self, screen=None):
+        """Read home gold, elixir, and dark elixir from a single screen grab."""
+        if screen is None:
+            screen = self.grab()
+        gold, elixir = self.read_loot(screen=screen)
+        dark = self.read_dark(screen=screen)
+        return {'gold': gold, 'elixir': elixir, 'dark': dark}
 
     def _enemy_loot_regions(D, screen):
         """Enemy available-loot regions, shifted by the offset of the 'available_loot' anchor template."""
