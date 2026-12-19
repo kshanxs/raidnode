@@ -76,6 +76,40 @@ def _battle_timeout_snapshot(vision):
         return False
 
 
+def _run_rest_work_check(adb, vision, cfg, pause_if_needed=None, max_wait=60.0):
+    """Briefly launch CoC during a scheduler rest to run due Helper Hut / upgrade checks."""
+    helper_due = helperhut.due(cfg)
+    upgrades_due = any(upgrades.due(cfg, k) for k in ('builders', 'lab', 'pets', 'equipment'))
+    if not (helper_due or upgrades_due):
+        return 'idle'
+    from control import BotControl
+    adb.launch_app(scheduler.COC_PACKAGE)
+    deadline = time.time() + max_wait
+    at_home = False
+    while time.time() < deadline and BotControl.running:
+        if callable(pause_if_needed):
+            pause_if_needed()
+        if vision.is_home_village():
+            at_home = True
+            break
+        time.sleep(1.0)
+    if not at_home:
+        print('[SCHEDULE] Rest check: home village did not load in time')
+        return 'timeout'
+    if builder_base.on_builder_base(vision):
+        if not builder_base.go_home(vision):
+            return 'not_home'
+    click_point(adb, fp.SAFE_CLOSE_POINT)
+    if helper_due:
+        zoom_out_home(vision)
+        helperhut.run(vision, cfg)
+    else:
+        zoom_out()
+    if upgrades_due:
+        upgrades.run(vision, cfg)
+    return 'checked'
+
+
 def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 profile_manager=None, global_config=None, recovery=None, clan_games=None):
     cfg = active_config
@@ -110,7 +144,12 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
     home_close_next = 0.0  # FIX: rate-limits the close-X attempts in the home wait loop
     home_back_pressed = False
     low_gold_recovery = False
+    donate_refilling = False
+    bb_auto_switch_cooldown_until = 0.0
     vision.cached_siege_tab = None
+
+    def _rest_cb():
+        return _run_rest_work_check(adb, vision, cfg, pause_if_needed)
 
     def R():
         # Run the error-popup watcher once, if the vision object provides it.
@@ -280,15 +319,30 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
             # was open last (e.g. a recovery relaunch right after a Builder Base visit). Sail home first.
             if cfg.get('DONATE_ONLY', False):
                 # Donation-only mode: no attacks; keep the clan chat open and answer requests at once.
-                gate = scheduler.gate(stats, cfg, pause_if_needed)
-                if gate:
-                    return gate
-                if donate.run_only(adb, vision, cfg, stats, pause_if_needed) == 'RECOVERY':
-                    return 'RECOVERY'
-                continue
+                # With DONATE_STANDBY_REFILL on, farm until elixir recovers to 1.25x its minimum.
+                if cfg.get('DONATE_STANDBY_REFILL', False):
+                    _gold, elixir = vision.read_loot()
+                    resources = {'elixir': elixir, 'dark': None}
+                    if not donate_refilling:
+                        low_res = donate.needs_refill(cfg, resources)
+                        if low_res:
+                            print(f'[DONATE] Standby refill triggered ({low_res} low); farming to refill')
+                            donate_refilling = True
+                    elif donate.refill_complete(cfg, resources):
+                        print('[DONATE] Standby refill complete; returning to donation standby')
+                        donate_refilling = False
+                else:
+                    donate_refilling = False
+                if not donate_refilling:
+                    gate = scheduler.gate(stats, cfg, pause_if_needed, rest_callback=_rest_cb)
+                    if gate:
+                        return gate
+                    if donate.run_only(adb, vision, cfg, stats, pause_if_needed) == 'RECOVERY':
+                        return 'RECOVERY'
+                    continue
             if cfg.get('BB_ONLY', False):
                 # new (Pro): Builder Base only mode - no home village attacks, stay on the BB.
-                gate = scheduler.gate(stats, cfg, pause_if_needed)
+                gate = scheduler.gate(stats, cfg, pause_if_needed, rest_callback=_rest_cb)
                 if gate:
                     return gate
                 bb_result = builder_base.run_only(adb, vision, cfg, stats, pause_if_needed)
@@ -304,7 +358,7 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 continue
             click_point(adb, fp.SAFE_CLOSE_POINT)
             print('[HOME]Home Village confirmed')
-            gate = scheduler.gate(stats, cfg, pause_if_needed)   # new: active hours / breaks / end conditions
+            gate = scheduler.gate(stats, cfg, pause_if_needed, rest_callback=_rest_cb)   # new: active hours / breaks / end conditions
             if gate:
                 return gate
             gate = smart.on_home(cfg, vision, stats, pause_if_needed)   # Smart page (all optional)
@@ -393,6 +447,17 @@ def run_farming(adb, vision, stats, active_config, pause_if_needed,
                 if builder_base.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
                     return 'RECOVERY'
                 continue
+            if (cfg.get('BB_AUTO_SWITCH_ON_FULL', False)
+                    and not donate_refilling
+                    and time.time() >= bb_auto_switch_cooldown_until):
+                home_full = vision.is_loot_full()
+                if builder_base.should_switch_village(cfg, 'home', home_full, bb_full=False) == 'bb':
+                    interval_min = int(cfg.get('BB_INTERVAL_MINUTES', 60) or 60)
+                    bb_auto_switch_cooldown_until = time.time() + max(60, 60 * interval_min)
+                    print('[HOME] Home storages full; switching to Builder Base visit')
+                    if builder_base.run(adb, vision, cfg, pause_if_needed) == 'RECOVERY':
+                        return 'RECOVERY'
+                    continue
             if cfg.get('UPGRADE_WALLS', False):
                 state = UPGRADE_WALLS
                 continue

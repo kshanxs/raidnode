@@ -98,11 +98,84 @@ def read_cost(screen, card):
     return int(text) if text else None
 
 
+STRATEGIC_RUSH_OFFENSE = (
+    'town hall', 'clan castle', 'army camp', 'laboratory', 'hero hall',
+    'pet house', 'blacksmith', 'dark barracks', 'barracks',
+    'dark spell factory', 'spell factory', 'workshop',
+)
+STRATEGIC_RUSH_ECONOMY = (
+    'helper hut', 'gold storage', 'elixir storage', 'dark elixir storage',
+    'gold mine', 'elixir collector', 'dark elixir drill',
+)
+STRATEGIC_RUSH_HEROES = (
+    'barbarian king', 'archer queen', 'grand warden', 'royal champion',
+    'minion prince', 'dragon duke',
+)
+STRATEGIC_RUSH_HEAVY_DEFENSE = (
+    'monolith', 'eagle artillery', 'eagle', 'scattershot', 'inferno tower',
+    'inferno', 'firespitter', 'spell tower', 'multi-gear', 'multi-archer',
+    'ricochet', 'x-bow',
+)
+STRATEGIC_RUSH_DEFENSE = (
+    'wizard tower', 'air defense', 'hidden tesla', 'tesla', 'bomb tower',
+    'mortar', 'archer tower', 'cannon', 'air sweeper', 'sweeper',
+    'seeking air', 'skeleton trap', 'tornado trap', 'giant bomb',
+    'air bomb', 'spring trap', 'trap', 'bomb',
+)
+STRATEGIC_RUSH_RANKS = {
+    'offense': 0,
+    'economy': 1,
+    'heroes': 2,
+    'heavy_defense': 3,
+    'defense': 4,
+    'other': 5,
+    'heroes_war': 6,
+    'walls': 7,
+}
+
+
+def strategic_rush_rank(title, war_on=False):
+    """Priority bucket (0 = highest) for Strategic Rushing: offense core -> economy ->
+    heroes (demoted during war) -> heavy/merged defenses -> standard defenses -> other -> walls."""
+    raw = str(title or '').strip().lower()
+    if not raw:
+        return STRATEGIC_RUSH_RANKS['other']
+    compact = _letters(raw)
+    words = set(re.findall(r'[a-z]+', raw))
+    # Check traps/defenses with substrings like "seeking" before hero keywords.
+    if compact.startswith('wall') and 'wallwrecker' not in compact:
+        return STRATEGIC_RUSH_RANKS['walls']
+    for group, bucket in (
+        (STRATEGIC_RUSH_OFFENSE, 'offense'),
+        (STRATEGIC_RUSH_ECONOMY, 'economy'),
+        (STRATEGIC_RUSH_HEAVY_DEFENSE, 'heavy_defense'),
+        (STRATEGIC_RUSH_DEFENSE, 'defense'),
+    ):
+        for name in group:
+            if _letters(name) in compact:
+                return STRATEGIC_RUSH_RANKS[bucket]
+    if (any(_letters(h) in compact for h in STRATEGIC_RUSH_HEROES)
+            or any(h in words for h in HERO_WORDS)):
+        return STRATEGIC_RUSH_RANKS['heroes_war' if war_on else 'heroes']
+    return STRATEGIC_RUSH_RANKS['other']
+
+
 def order_cards(cfg, screen, cards):
-    mode = str((cfg or {}).get('SMART_UPGRADE_ORDER', 'list'))
-    if mode not in ('cheapest', 'priciest') or len(cards) < 2:
+    cfg = cfg or {}
+    mode = str(cfg.get('SMART_UPGRADE_ORDER', 'list'))
+    if mode not in ('cheapest', 'priciest', 'strategic_rush') or len(cards) < 2:
         return cards
     cards = [tuple(c) for c in cards]
+    if mode == 'strategic_rush':
+        war_on = bool(cfg.get('SMART_WAR_AWARE_HEROES')) and bool(_war['active'])
+        ranked = []
+        for idx, card in enumerate(cards):
+            title = read_title(screen, card)
+            cost = read_cost(screen, card)
+            rank = strategic_rush_rank(title, war_on=war_on)
+            ranked.append((rank, cost if cost is not None else float('inf'), idx, card))
+        ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+        return [item[3] for item in ranked]
     costs = {card: read_cost(screen, card) for card in cards}
     known = [c for c in cards if costs[c] is not None]
     unknown = [c for c in cards if costs[c] is None]
