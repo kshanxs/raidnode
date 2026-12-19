@@ -6,7 +6,7 @@ name: Build installers and the update package
 #   * the macOS .dmg and the Linux .deb / .tar.gz, each tested by really installing it, running the
 #     first-start setup and opening the app off-screen.
 # and attaches them to the release. (The Windows installer is built with Inno Setup from
-# installer/ClashRektBot.iss; Windows copies update themselves from the update package.)
+# installer/RaidNode.iss; Windows copies update themselves from the update package.)
 on:
   release:
     types: [published]
@@ -40,13 +40,13 @@ jobs:
           set -e
           gh release view "$TAG" --json body --jq .body > notes.md
           python3 tools/build_update.py . dist --notes notes.md --repo "$GITHUB_REPOSITORY"
-          python3 source/updates/engine.py verify "dist/ClashRektBot-${VERSION}-update.zip"
+          python3 source/updates/engine.py verify "dist/RaidNode-${VERSION}-update.zip"
       - name: Test - install it over the previous files with the update engine
         run: |
           set -e
           mkdir -p old && git archive HEAD | tar -x -C old && echo 0.0.1 > old/VERSION
           python3 tools/build_update.py --manifest-only old
-          mkdir new && (cd new && unzip -q "../dist/ClashRektBot-${VERSION}-update.zip")
+          mkdir new && (cd new && unzip -q "../dist/RaidNode-${VERSION}-update.zip")
           python3 source/updates/engine.py install-dir --source new --root old
           test "$(cat old/VERSION)" = "$VERSION"
       - uses: actions/upload-artifact@v4
@@ -57,8 +57,8 @@ jobs:
         run: |
           set -e
           # the update package is also the "no installer" download: unzip and run a Start script
-          cp "dist/ClashRektBot-${VERSION}-update.zip" "dist/ClashRektBot-${VERSION}.zip"
-          gh release upload "$TAG" "dist/ClashRektBot-${VERSION}-update.zip" "dist/ClashRektBot-${VERSION}-update.zip.sha256" "dist/ClashRektBot-${VERSION}.zip" --clobber
+          cp "dist/RaidNode-${VERSION}-update.zip" "dist/RaidNode-${VERSION}.zip"
+          gh release upload "$TAG" "dist/RaidNode-${VERSION}-update.zip" "dist/RaidNode-${VERSION}-update.zip.sha256" "dist/RaidNode-${VERSION}.zip" --clobber
           gh release upload "$TAG" dist/latest.json --clobber
 
   macos:
@@ -72,7 +72,7 @@ jobs:
           ref: ${{ inputs.tag || github.event.release.tag_name }}
       - name: Version
         run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-      - name: Build Clash Rekt Bot.app
+      - name: Build RaidNode.app
         run: python3 tools/build_unix_packages.py mac . build "$VERSION"
       - name: App icon
         run: |
@@ -82,30 +82,30 @@ jobs:
             sips -z $s $s runtime/assets/crb_icon_1024.png --out "$SET/icon_${s}x${s}.png" >/dev/null
             d=$((s * 2)); sips -z $d $d runtime/assets/crb_icon_1024.png --out "$SET/icon_${s}x${s}@2x.png" >/dev/null
           done
-          iconutil -c icns "$SET" -o "build/Clash Rekt Bot.app/Contents/Resources/AppIcon.icns"
+          iconutil -c icns "$SET" -o "build/RaidNode.app/Contents/Resources/AppIcon.icns"
       - name: Sign (ad-hoc, so macOS does not call the app damaged)
-        run: codesign --force --deep --sign - "build/Clash Rekt Bot.app"
+        run: codesign --force --deep --sign - "build/RaidNode.app"
       - name: Test - first-start setup and the app window on macOS
         run: |
           set -e
-          "build/Clash Rekt Bot.app/Contents/MacOS/ClashRektBot" --no-launch
-          T="$HOME/Library/Application Support/Clash Rekt Bot"
+          "build/RaidNode.app/Contents/MacOS/RaidNode" --no-launch
+          T="$HOME/Library/Application Support/RaidNode"
           "$T/.crb/venv/bin/python" tools/ci_smoke.py "$T" macos-dashboard.png
       - name: Build the .dmg
         run: |
           set -e
           mkdir dmg
-          cp -R "build/Clash Rekt Bot.app" dmg/
+          cp -R "build/RaidNode.app" dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "Clash Rekt Bot" -srcfolder dmg -ov -format UDZO "ClashRektBot-${VERSION}-macOS.dmg"
+          hdiutil create -volname "RaidNode" -srcfolder dmg -ov -format UDZO "RaidNode-${VERSION}-macOS.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            ClashRektBot-*-macOS.dmg
+            RaidNode-*-macOS.dmg
             macos-dashboard.png
       - name: Attach to the release
-        run: gh release upload "$TAG" "ClashRektBot-${VERSION}-macOS.dmg" --clobber
+        run: gh release upload "$TAG" "RaidNode-${VERSION}-macOS.dmg" --clobber
 
   linux:
     runs-on: ubuntu-22.04
@@ -124,21 +124,21 @@ jobs:
         run: |
           set -e
           python3 tools/build_unix_packages.py linux . build "$VERSION"
-          dpkg-deb --root-owner-group --build build/deb "clash-rekt-bot_${VERSION}_all.deb"
-          tar -C build/deb/opt -czf "ClashRektBot-${VERSION}-linux.tar.gz" --transform 's,^clash-rekt-bot,ClashRektBot,' clash-rekt-bot
+          dpkg-deb --root-owner-group --build build/deb "raidnode_${VERSION}_all.deb"
+          tar -C build/deb/opt -czf "RaidNode-${VERSION}-linux.tar.gz" --transform 's,^raidnode,RaidNode,' raidnode
       - name: Test - install the .deb, first-start setup and the app window on Linux
         run: |
           set -e
-          sudo apt-get install -y "./clash-rekt-bot_${VERSION}_all.deb"
-          clash-rekt-bot --no-launch
-          T="$HOME/.local/share/clash-rekt-bot"
+          sudo apt-get install -y "./raidnode_${VERSION}_all.deb"
+          raidnode --no-launch
+          T="$HOME/.local/share/raidnode"
           "$T/.crb/venv/bin/python" tools/ci_smoke.py "$T" linux-dashboard.png
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: |
-            clash-rekt-bot_*_all.deb
-            ClashRektBot-*-linux.tar.gz
+            raidnode_*_all.deb
+            RaidNode-*-linux.tar.gz
             linux-dashboard.png
       - name: Attach to the release
-        run: gh release upload "$TAG" "clash-rekt-bot_${VERSION}_all.deb" "ClashRektBot-${VERSION}-linux.tar.gz" --clobber
+        run: gh release upload "$TAG" "raidnode_${VERSION}_all.deb" "RaidNode-${VERSION}-linux.tar.gz" --clobber

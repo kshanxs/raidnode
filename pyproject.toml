@@ -1,7 +1,7 @@
 [project]
-name = "clash-bot-homelab"
+name = "raidnode"
 version = "2.1.19"
-description = "Headless-ready Clash of Clans automation bot (fork)"
+description = "Self-hosted, headless-ready village automation node for Clash of Clans"
 requires-python = ">=3.12"
 
 [project.optional-dependencies]

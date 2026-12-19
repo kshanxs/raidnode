@@ -1,4 +1,4 @@
-# crb/theme.py - Clash Rekt Bot brand: colour schemes, fonts, the application style sheet.
+# crb/theme.py - RaidNode brand: colour schemes, fonts, the application style sheet.
 #
 # Three schemes: "Rekt Night" (default dark), "Rekt Day" (light) and "High Contrast" (accessibility:
 # pure black/white, thick focus rings). Text size is a user setting (90-160%). Every interactive
@@ -7,7 +7,7 @@ import os
 
 from PySide6.QtGui import QFont, QFontDatabase, QColor, QPalette
 
-APP_NAME = 'Clash Rekt Bot'
+APP_NAME = 'RaidNode'
 APP_SHORT = 'CRB'
 
 

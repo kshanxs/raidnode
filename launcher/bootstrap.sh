@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Clash Rekt Bot launcher for macOS and Linux.
+# RaidNode launcher for macOS and Linux.
 #
 # First run: downloads uv (Astral's portable Python manager), Python 3.12 and the libraries in
 # requirements.txt into .crb/ next to this app, plus Google's adb if none is found. Nothing is
@@ -19,7 +19,7 @@ TOOLS="$ROOT/runtime/Tools"
 say() { printf '  %s\n' "$*"; }
 fail() {
   printf '\n  \033[31mSetup failed: %s\033[0m\n' "$*"
-  say 'Check your internet connection and start Clash Rekt Bot again (or run it with --repair).'
+  say 'Check your internet connection and start RaidNode again (or run it with --repair).'
   say 'See Troubleshooting in README.md.'
   read -r -p '  Press Enter to close ' _ || true
   exit 1
@@ -93,6 +93,6 @@ fi
 # ---------------------------------------------------------------- start
 if [ "$NOLAUNCH" = 1 ]; then say 'Setup complete.'; exit 0; fi
 cd "$ROOT"
-say 'Starting Clash Rekt Bot...'
+say 'Starting RaidNode...'
 nohup "$PY" runtime/run_bot.py ${ARGS[@]+"${ARGS[@]}"} >/dev/null 2>&1 &
 sleep 2

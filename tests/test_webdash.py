@@ -168,7 +168,7 @@ def test_login_cookie_and_bearer_auth_work(fake_controller):
     st, hdrs, body = _request(port, "GET", "/")
     assert st == 200
     assert b"/api/login" in body
-    assert hdrs.get("server", "").startswith("BotWebDash")
+    assert hdrs.get("server", "").startswith("RaidNode")
 
     st, _hdrs, _body = _request(port, "GET", "/api/status")
     assert st == 403

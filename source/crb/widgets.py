@@ -1,4 +1,4 @@
-# crb/widgets.py - Clash Rekt Bot controls: toggle switch, setting rows, cards, stat tiles, segments.
+# crb/widgets.py - RaidNode controls: toggle switch, setting rows, cards, stat tiles, segments.
 #
 # Accessibility: every control takes keyboard focus (Tab), shows a focus ring, has an accessible
 # name/description (screen readers) and a tooltip; toggles work with Space/Enter; numbers have

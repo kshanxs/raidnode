@@ -3,7 +3,7 @@
   python3 tools/build_unix_packages.py mac   <release tree> <out dir> <version>
   python3 tools/build_unix_packages.py linux <release tree> <out dir> <version>
 
-mac   -> <out>/Clash Rekt Bot.app  (the .dmg is made from it with hdiutil on macOS: see
+mac   -> <out>/RaidNode.app  (the .dmg is made from it with hdiutil on macOS: see
          .github/workflows/build-installers.yml)
 linux -> <out>/deb/...              (dpkg-deb --build turns it into the .deb)
 
@@ -17,9 +17,9 @@ import stat
 import sys
 from pathlib import Path
 
-APP = 'Clash Rekt Bot'
-BUNDLE_ID = 'io.github.priyanshugetrekt.clashrektbot'
-WINDOWS_ONLY = ('runtime/Tools/adb', 'runtime/Tools/tesseract', 'Start Clash Rekt Bot.bat')
+APP = 'RaidNode'
+BUNDLE_ID = 'io.github.kshanxs.raidnode'
+WINDOWS_ONLY = ('runtime/Tools/adb', 'runtime/Tools/tesseract', 'Start RaidNode.bat')
 
 
 BUILD_DIRS = ('build', 'dmg', 'dist')     # output folders inside the tree when building from a checkout
@@ -66,7 +66,7 @@ def build_mac(tree, out, version):
   <key>CFBundleIdentifier</key><string>{BUNDLE_ID}</string>
   <key>CFBundleVersion</key><string>{version}</string>
   <key>CFBundleShortVersionString</key><string>{version}</string>
-  <key>CFBundleExecutable</key><string>ClashRektBot</string>
+  <key>CFBundleExecutable</key><string>RaidNode</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
@@ -74,8 +74,8 @@ def build_mac(tree, out, version):
 </dict>
 </plist>
 """, encoding='utf-8')
-    _exe(contents / 'MacOS' / 'ClashRektBot', f"""#!/bin/bash
-# Clash Rekt Bot.app: copy the app into ~/Library/Application Support on first start, then run it.
+    _exe(contents / 'MacOS' / 'RaidNode', f"""#!/bin/bash
+# RaidNode.app: copy the app into ~/Library/Application Support on first start, then run it.
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PAYLOAD="$APP_DIR/Resources/app"
 TARGET="$HOME/Library/Application Support/{APP}"
@@ -111,8 +111,8 @@ Priority: optional
 Architecture: all
 Depends: bash, curl, unzip, rsync
 Recommends: tesseract-ocr, libxcb-cursor0, libxkbcommon-x11-0, libegl1
-Maintainer: PriyanshuGeTRekT <PriyanshuGeTRekT@users.noreply.github.com>
-Description: Clash Rekt Bot - the only Clash of Clans bot you will ever need
+Maintainer: kshanxs <kshanxs@users.noreply.github.com>
+Description: RaidNode - self-hosted, headless-ready village automation node for Clash of Clans
  Farms, upgrades and plays Clash of Clans on any Android emulator, with a
  one-click app. The first start downloads Python and its libraries into
  ~/.local/share/clash-rekt-bot.
@@ -120,7 +120,7 @@ Description: Clash Rekt Bot - the only Clash of Clans bot you will ever need
     bindir = root / 'usr' / 'bin'
     bindir.mkdir(parents=True)
     _exe(bindir / 'clash-rekt-bot', """#!/bin/bash
-# Clash Rekt Bot: copy the app into ~/.local/share on first start, then run it.
+# RaidNode: copy the app into ~/.local/share on first start, then run it.
 exec bash /opt/clash-rekt-bot/launcher/user_install.sh /opt/clash-rekt-bot \\
   "${XDG_DATA_HOME:-$HOME/.local/share}/clash-rekt-bot" "$@"
 """)
@@ -128,7 +128,7 @@ exec bash /opt/clash-rekt-bot/launcher/user_install.sh /opt/clash-rekt-bot \\
     apps.mkdir(parents=True)
     (apps / 'clash-rekt-bot.desktop').write_text("""[Desktop Entry]
 Type=Application
-Name=Clash Rekt Bot
+Name=RaidNode
 Comment=The only Clash of Clans bot you will ever need
 Exec=clash-rekt-bot
 Icon=clash-rekt-bot

@@ -1,4 +1,4 @@
-# crb/app.py - start the Clash Rekt Bot GUI.
+# crb/app.py - start the RaidNode GUI.
 import os
 import sys
 
@@ -29,7 +29,7 @@ def _set_app_id():
     if os.name == 'nt':
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('ClashRektBot.App')
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('RaidNode.App')
         except Exception:
             pass
 

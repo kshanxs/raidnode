@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Clash Rekt Bot: start from a read-only install (macOS .app, Linux .deb).
+# RaidNode: start from a read-only install (macOS .app, Linux .deb).
 #
 #   user_install.sh <payload dir> <user dir> [--no-launch] [bot options]
 #
@@ -18,7 +18,7 @@ PV="$(cat "$PAYLOAD/VERSION")"
 SYNCED="$(cat "$TARGET/.crb/payload_version" 2>/dev/null || true)"
 
 if [ ! -f "$TARGET/VERSION" ] || [ "$SYNCED" != "$PV" ]; then
-  printf '  Installing Clash Rekt Bot %s into %s\n' "$PV" "$TARGET"
+  printf '  Installing RaidNode %s into %s\n' "$PV" "$TARGET"
   mkdir -p "$TARGET"
   PY="$TARGET/.crb/venv/bin/python"
   done_by_engine=0
@@ -41,7 +41,7 @@ if [ ! -f "$TARGET/VERSION" ] || [ "$SYNCED" != "$PV" ]; then
       cp -R "$PAYLOAD/." "$TARGET/"
     fi
   fi
-  chmod +x "$TARGET/launcher/"*.sh "$TARGET/start-clash-rekt-bot.sh" "$TARGET/Start Clash Rekt Bot.command" 2>/dev/null || true
+  chmod +x "$TARGET/launcher/"*.sh "$TARGET/start-raidnode.sh" "$TARGET/Start RaidNode.command" 2>/dev/null || true
   mkdir -p "$TARGET/.crb"
   printf '%s\n' "$PV" > "$TARGET/.crb/payload_version"
 fi

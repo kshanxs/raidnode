@@ -1,6 +1,6 @@
 # Homelab Docker Deployment Guide
 
-Run Clash Rekt Bot headless alongside a containerized Android instance on a Linux homelab host. Both ADB (`5555`) and the web dashboard (`8765`) bind strictly to `127.0.0.1` on the host and are accessed remotely over SSH tunnels.
+Run RaidNode headless alongside a containerized Android instance on a Linux homelab host. Both ADB (`5555`) and the web dashboard (`8765`) bind strictly to `127.0.0.1` on the host and are accessed remotely over SSH tunnels.
 
 ---
 

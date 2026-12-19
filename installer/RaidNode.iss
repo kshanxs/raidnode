@@ -1,10 +1,10 @@
-; Clash Rekt Bot - Windows installer (Inno Setup 6).
-; Build: tools\build_windows_installer.py  (or ISCC installer\ClashRektBot.iss after tools\make_release.py)
+; RaidNode - Windows installer (Inno Setup 6).
+; Build: tools\build_windows_installer.py  (or ISCC installer\RaidNode.iss after tools\make_release.py)
 ; Per-user install (no admin rights): the app writes its settings and logs inside its own folder.
 
-#define AppName "Clash Rekt Bot"
+#define AppName "RaidNode"
 ; The version comes from the VERSION file (the in-app updater reads the same file). Before compiling,
-; run  python tools\build_update.py --manifest-only dist\ClashRektBot  so the installed copy has
+; run  python tools\build_update.py --manifest-only dist\RaidNode  so the installed copy has
 ; app_manifest.json: updates use it to keep the files the user changed.
 #ifndef AppVersion
   #define VersionFile FileOpen(AddBackslash(SourcePath) + "..\VERSION")
@@ -12,20 +12,20 @@
   #expr FileClose(VersionFile)
   #undef VersionFile
 #endif
-#define Src "..\dist\ClashRektBot"
+#define Src "..\dist\RaidNode"
 
 [Setup]
 AppId={{609983BA-D322-4D3D-965A-25888F80AD99}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=PriyanshuGeTRekT
+AppPublisher=kshanxs
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=ClashRektBot-Setup-{#AppVersion}
+OutputBaseFilename=RaidNode-Setup-{#AppVersion}
 SetupIconFile=..\runtime\assets\crb_icon.ico
 UninstallDisplayIcon={app}\runtime\assets\crb_icon.ico
 UninstallDisplayName={#AppName}
@@ -53,13 +53,13 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\Start Clash Rekt Bot.bat"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\assets\crb_icon.ico"; Comment: "Start Clash Rekt Bot"
+Name: "{group}\{#AppName}"; Filename: "{app}\Start RaidNode.bat"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\assets\crb_icon.ico"; Comment: "Start RaidNode"
 Name: "{group}\README"; Filename: "{app}\README.md"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start Clash Rekt Bot.bat"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\assets\crb_icon.ico"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Start RaidNode.bat"; WorkingDir: "{app}"; IconFilename: "{app}\runtime\assets\crb_icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Start Clash Rekt Bot.bat"; WorkingDir: "{app}"; Description: "Set up and start {#AppName} now"; Flags: postinstall nowait shellexec skipifsilent
+Filename: "{app}\Start RaidNode.bat"; WorkingDir: "{app}"; Description: "Set up and start {#AppName} now"; Flags: postinstall nowait shellexec skipifsilent
 
 [UninstallRun]
 ; .crb holds Python's deep folders (paths can pass Windows' 260-character limit): remove it with an

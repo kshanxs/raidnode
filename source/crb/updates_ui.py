@@ -133,7 +133,7 @@ class UpdateController(QObject):
         d.setMinimumWidth(560)
         lay = QVBoxLayout(d)
         lay.setSpacing(10)
-        title = QLabel(f'Clash Rekt Bot {v} is out')
+        title = QLabel(f'RaidNode {v} is out')
         title.setObjectName('CardTitle')
         lay.addWidget(title)
         if status == 'available':
@@ -233,7 +233,7 @@ class UpdateController(QObject):
         if not quiet:
             dlg = QProgressDialog('Downloading the update…', 'Cancel', 0, 1000, self.w)
             dlg.setObjectName('UpdateProgress')
-            dlg.setWindowTitle('Updating Clash Rekt Bot')
+            dlg.setWindowTitle('Updating RaidNode')
             dlg.setWindowModality(Qt.WindowModal)
             dlg.setMinimumDuration(0)
             dlg.setAutoClose(False)
@@ -303,7 +303,7 @@ class UpdateController(QObject):
             QMessageBox.warning(self.w, 'Update', f'The update could not be started.\n\n{exc}')
             return
         self._say(f'Installing version {version}: the app closes and opens again by itself.')
-        self._closing_note(f'Installing Clash Rekt Bot {version}…')
+        self._closing_note(f'Installing RaidNode {version}…')
 
     def _closing_note(self, text):
         box = QMessageBox(self.w)
@@ -351,7 +351,7 @@ class UpdateController(QObject):
         state = {'left': COUNTDOWN_SECONDS, 'choice': None}
 
         def tick():
-            box.setText(f'Clash Rekt Bot {v} is ready.')
+            box.setText(f'RaidNode {v} is ready.')
             box.setInformativeText(f'It installs in {state["left"]} s: the app closes and opens again by itself. '
                                    'Settings, accounts and logs are kept.')
             if state['left'] <= 0:
@@ -399,7 +399,7 @@ class UpdateController(QObject):
             except client.UpdateError as exc:
                 QMessageBox.warning(self.w, 'Go back', f'Could not go back.\n\n{exc}')
                 return
-            self._closing_note(f'Going back to Clash Rekt Bot {previous}…')
+            self._closing_note(f'Going back to RaidNode {previous}…')
 
         if running:
             self.after_stop = go
@@ -420,9 +420,9 @@ class UpdateController(QObject):
             box.setIcon(QMessageBox.Information)
             box.setWindowTitle('Updated')
             if result.get('op') == 'rollback':
-                box.setText(f"Clash Rekt Bot is back on version {result.get('to')}.")
+                box.setText(f"RaidNode is back on version {result.get('to')}.")
             else:
-                box.setText(f"Clash Rekt Bot was updated to version {result.get('to')}.")
+                box.setText(f"RaidNode was updated to version {result.get('to')}.")
                 page = f"https://github.com/{client.engine.REPO}/releases/tag/v{result.get('to')}"
                 notes = box.addButton("What's new", QMessageBox.HelpRole)
                 notes.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(page)))
@@ -509,7 +509,7 @@ class UpdateController(QObject):
             show = self.status in SHOWN
             ready = self.staging is not None and self.staging_version == version
             badge.setText(f'  Update ready: {version}' if ready else f'  Update to {version}')
-            badge.setToolTip(f'Clash Rekt Bot {version} is out: click for details')
+            badge.setToolTip(f'RaidNode {version} is out: click for details')
             badge.setVisible(bool(show))
         if self.undo_btn is not None:
             previous = client.undo_available()

@@ -1,4 +1,4 @@
-# crb/window.py - the Clash Rekt Bot main window.
+# crb/window.py - the RaidNode main window.
 #
 # Sidebar (logo, pages, Start/Pause/Stop, status) + pages: Dashboard, Attack, Village, Builder Base,
 # Clan & Events, Schedule (all built from crb.schema), Accounts, Emulator, Logs, Appearance & Help.
@@ -207,7 +207,7 @@ class MainWindow(QMainWindow):
         brand = QHBoxLayout()
         self.logo = QLabel()
         self.logo.setPixmap(icons.logo_pixmap(LOGO_PATH, 52))
-        self.logo.setAccessibleName('Clash Rekt Bot logo')
+        self.logo.setAccessibleName('RaidNode logo')
         brand.addWidget(self.logo)
         self.wordmark = QLabel()
         self.wordmark.setObjectName('Wordmark')
@@ -220,7 +220,7 @@ class MainWindow(QMainWindow):
         self.update_badge = QPushButton('')       # shown while a new version is waiting (updates_ui.py)
         self.update_badge.setObjectName('UpdateBadge')
         self.update_badge.setCursor(Qt.PointingHandCursor)
-        self.update_badge.setAccessibleName('A new version of Clash Rekt Bot is available')
+        self.update_badge.setAccessibleName('A new version of RaidNode is available')
         self.update_badge.setVisible(False)
         lay.addWidget(self.update_badge, 0, Qt.AlignLeft)
         lay.addSpacing(10)

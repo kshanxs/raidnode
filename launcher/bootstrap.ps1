@@ -1,11 +1,11 @@
-# Clash Rekt Bot launcher for Windows.
+# RaidNode launcher for Windows.
 #
 # First run: downloads uv (Astral's portable Python manager), Python 3.12 and the libraries in
 # requirements.txt into .crb\ next to this app, plus Google's adb if the app has none. Nothing is
 # installed system-wide and no admin rights are needed. Later runs start the app right away; the
 # setup re-runs by itself when requirements.txt changes or the folder was moved.
 #
-#   Start Clash Rekt Bot.bat [-AutoStart] [-Classic] [-Repair]
+#   Start RaidNode.bat [-AutoStart] [-Classic] [-Repair]
 param([switch]$AutoStart, [switch]$Classic, [switch]$Repair, [switch]$NoLaunch, [switch]$NoShortcut)
 
 $ErrorActionPreference = 'Stop'
@@ -87,13 +87,13 @@ try {
     if (-not $NoShortcut -and -not (Test-Path (Join-Path $Root 'unins000.exe'))) { try {
         $desk = [Environment]::GetFolderPath('Desktop')
         $sh = New-Object -ComObject WScript.Shell
-        $lnk = $sh.CreateShortcut((Join-Path $desk 'Clash Rekt Bot.lnk'))
+        $lnk = $sh.CreateShortcut((Join-Path $desk 'RaidNode.lnk'))
         $lnk.TargetPath = $PyW
         $lnk.Arguments = '"runtime\run_bot.py"'
         $lnk.WorkingDirectory = $Root
         $ico = Join-Path $Root 'runtime\assets\crb_icon.ico'
         if (Test-Path $ico) { $lnk.IconLocation = "$ico,0" }
-        $lnk.Description = 'Clash Rekt Bot'
+        $lnk.Description = 'RaidNode'
         $lnk.Save()
     } catch { } }
 
@@ -104,13 +104,13 @@ try {
     if ($AutoStart) { $launchArgs += '--autostart' }
     if ($Classic) { $launchArgs += '--classic' }
     Start-Process -FilePath $PyW -ArgumentList $launchArgs -WorkingDirectory $Root
-    Say 'Starting Clash Rekt Bot...' 'Green'
+    Say 'Starting RaidNode...' 'Green'
     Start-Sleep -Seconds 2
 }
 catch {
     Write-Host ''
     Say "Setup failed: $($_.Exception.Message)" 'Red'
-    Say 'Check your internet connection and run "Start Clash Rekt Bot" again.' 'Yellow'
+    Say 'Check your internet connection and run "Start RaidNode" again.' 'Yellow'
     Say 'If it keeps failing, run it with -Repair, or see Troubleshooting in README.md.' 'Yellow'
     Write-Host ''
     Read-Host '  Press Enter to close'

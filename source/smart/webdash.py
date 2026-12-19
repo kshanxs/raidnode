@@ -31,7 +31,7 @@ _server = {
 
 LOGIN_PAGE = '''<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clash Rekt Bot — Sign in</title><style>
+<title>RaidNode — Sign in</title><style>
 *{box-sizing:border-box}
 body{font:15px/1.5 system-ui,sans-serif;background:#0d1024;color:#e8eaf6;margin:0;min-height:100vh;
 display:flex;align-items:center;justify-content:center;padding:20px}
@@ -42,7 +42,7 @@ color:#fff;font:inherit;margin-bottom:12px}
 button{width:100%;padding:10px 16px;border-radius:10px;border:0;background:#ff3b5c;color:#fff;
 font:inherit;font-weight:600;cursor:pointer}
 .err{color:#ff7b8f;font-size:13px;min-height:20px;margin-top:10px}
-</style></head><body><form class="card" id="f"><h1>Clash Rekt Bot</h1>
+</style></head><body><form class="card" id="f"><h1>RaidNode</h1>
 <p>Enter the dashboard password to continue.</p>
 <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required autofocus>
 <button type="submit">Sign in</button><div class="err" id="err"></div></form>
@@ -62,7 +62,7 @@ document.getElementById('f').addEventListener('submit',async e=>{
 
 PAGE = '''<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clash Rekt Bot</title><style>
+<title>RaidNode</title><style>
 *{box-sizing:border-box}
 body{font:15px/1.5 system-ui,sans-serif;background:#0d1024;color:#e8eaf6;margin:0 auto;padding:18px;max-width:1000px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -95,7 +95,7 @@ margin-bottom:12px;display:none}
 .msg{font-size:13px;color:#80e27e;margin-left:8px}.msg.err{color:#ff7b8f}
 @media(max-width:640px){.setting{grid-template-columns:1fr}input[type=text],input[type=number],input[type=password],select{width:100%}}
 </style></head><body>
-<header><h1>Clash Rekt Bot</h1>
+<header><h1>RaidNode</h1>
 <div class="row"><button class="s" id="logoutBtn" onclick="logout()">Sign out</button></div></header>
 <nav class="tabs">
   <button class="tab active" data-tab="control" onclick="showTab('control')">Control</button>
@@ -268,7 +268,7 @@ def _revoke_session(token):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'BotWebDash'
+    server_version = 'RaidNode'
 
     def log_message(self, *args):                    # keep the bot log clean
         pass

@@ -1,4 +1,4 @@
-"""Clash Rekt Bot - update engine (Python standard library only).
+"""RaidNode - update engine (Python standard library only).
 
 The app downloads an update package (a zip of the app's own files plus app_manifest.json, built by
 tools/build_update.py and attached to every GitHub release), checks it and unpacks it into
@@ -38,15 +38,15 @@ import traceback
 import zipfile
 from pathlib import Path
 
-REPO = 'PriyanshuGeTRekT/Clashofclans-REKTBOT'
+REPO = 'kshanxs/raidnode'
 MANIFEST = 'app_manifest.json'
-PACKAGE_NAME = 'ClashRektBot-{version}-update.zip'
+PACKAGE_NAME = 'RaidNode-{version}-update.zip'
 
 # What an update replaces. Everything else in the app folder belongs to the user.
 SCOPE_DIRS = ('source/', 'launcher/', 'runtime/templates/', 'runtime/assets/', 'runtime/CSV/',
               'runtime/Tools/uiautomator2_data/')
 SCOPE_FILES = ('VERSION', 'requirements.txt', 'README.md', 'runtime/run_bot.py',
-               'Start Clash Rekt Bot.bat', 'Start Clash Rekt Bot.command', 'start-clash-rekt-bot.sh')
+               'Start RaidNode.bat', 'Start RaidNode.command', 'start-raidnode.sh')
 SKIP_DIRS = ('__pycache__', '.git', '.crb')
 SKIP_FILES = ('.DS_Store', 'Thumbs.db', 'desktop.ini')
 SKIP_SUFFIXES = ('.pyc', '.pyo', '.crb-new', '.part')
@@ -163,7 +163,7 @@ def build_manifest(tree, version=None, files=None):
         if _is_exec(path, rel):
             entry['x'] = True
         entries[rel] = entry
-    return {'schema': 1, 'name': 'Clash Rekt Bot', 'version': version or read_version(tree), 'files': entries}
+    return {'schema': 1, 'name': 'RaidNode', 'version': version or read_version(tree), 'files': entries}
 
 
 def verify_tree(tree, manifest):
@@ -769,7 +769,7 @@ def _run(root, journal, launch, on_file=None):
         journal['starts'] = int(journal.get('starts') or 0) + 1
         journal['started_at'] = time.time()
         save_json(st / 'journal.json', journal)
-        log(root, f"Opening Clash Rekt Bot {journal['to']}")
+        log(root, f"Opening RaidNode {journal['to']}")
         try:
             proc = launch_app(root, journal.get('relaunch'), journal['to'])
         except OSError as exc:
@@ -875,7 +875,7 @@ def _startup_hook(root):
     if isinstance(journal, dict) and os.environ.get(LAUNCH_ENV) == journal.get('to'):
         return 'go'                                   # opened by the updater: it watches this start
     if _updater_busy(root):
-        log(root, 'An update is being installed; Clash Rekt Bot opens by itself when it is done')
+        log(root, 'An update is being installed; RaidNode opens by itself when it is done')
         return 'exit'
     health = load_json(st / 'health.json', {}) or {}
     if _app_open(health):
@@ -1023,7 +1023,7 @@ def verify_package(zip_path):
 
 def main(argv):
     import argparse
-    parser = argparse.ArgumentParser(prog='engine.py', description='Clash Rekt Bot update engine')
+    parser = argparse.ArgumentParser(prog='engine.py', description='RaidNode update engine')
     sub = parser.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('apply')
     p.add_argument('--root', required=True)

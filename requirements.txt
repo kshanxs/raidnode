@@ -1,4 +1,4 @@
-# Clash Rekt Bot - Python 3.12 libraries (installed by the launcher into .crb/venv)
+# RaidNode - Python 3.12 libraries (installed by the launcher into .crb/venv)
 PySide6-Essentials==6.12.0
 opencv-python==5.0.0.93
 numpy==2.5.4

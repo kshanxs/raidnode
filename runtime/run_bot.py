@@ -255,7 +255,7 @@ def main():
 
 
 def _run_crb(opts):
-    """Clash Rekt Bot window (crb package) with the same diagnostics / autostart / auto-restart."""
+    """RaidNode window (crb package) with the same diagnostics / autostart / auto-restart."""
     from PySide6.QtCore import QTimer
     import crb.app
 

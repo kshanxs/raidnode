@@ -5,7 +5,7 @@ Where the release information comes from (first one that answers):
   1. https://github.com/<repo>/releases/latest/download/latest.json - written by tools/build_update.py
      and attached to every release by the "Build installers" workflow (no GitHub API rate limit);
   2. the GitHub API's latest release - for a release made without latest.json. Its update package
-     (ClashRektBot-<version>-update.zip) is used when attached; otherwise the user only gets the
+     (RaidNode-<version>-update.zip) is used when attached; otherwise the user only gets the
      "new version" notice with a link to the installers.
 Only public release information is downloaded; nothing about the user or the computer is sent.
 For testing, CRB_UPDATE_URL (a latest.json address) and CRB_UPDATE_API override the sources.
@@ -121,7 +121,7 @@ def _get(url, timeout, stream=False, accept=None):
     import requests
     if not _allowed(url):
         raise UpdateError(f'not downloading from {urlparse(url).hostname}: only GitHub is allowed')
-    headers = {'User-Agent': f'ClashRektBot/{current_version()} (+https://github.com/{engine.REPO})'}
+    headers = {'User-Agent': f'RaidNode/{current_version()} (+https://github.com/{engine.REPO})'}
     if accept:
         headers['Accept'] = accept
     try:

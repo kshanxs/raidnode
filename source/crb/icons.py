@@ -1,4 +1,4 @@
-# crb/icons.py - the Clash Rekt Bot icon set: 24x24 line icons drawn for this app, tinted at runtime.
+# crb/icons.py - the RaidNode icon set: 24x24 line icons drawn for this app, tinted at runtime.
 from PySide6.QtCore import QByteArray, QSize, Qt
 from PySide6.QtGui import QIcon, QImage, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer

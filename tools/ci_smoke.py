@@ -1,5 +1,5 @@
 """Installer check used by the build workflow: import the whole bot from an installed copy and open the
-Clash Rekt Bot window off-screen, saving a screenshot of the Dashboard.
+RaidNode window off-screen, saving a screenshot of the Dashboard.
 
   <installed python> tools/ci_smoke.py <installed app dir> <screenshot.png>
 """

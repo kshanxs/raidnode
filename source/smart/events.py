@@ -108,7 +108,7 @@ def build_html(d):
     total = lambda k: sum(int(e.get(k) or 0) for e in attacks)   # noqa: E731
     summary = (f'{len(attacks)} attack(s) - {_fmt(total("gold"))} gold, {_fmt(total("elixir"))} elixir, '
                f'{_fmt(total("dark"))} dark')
-    page = f'''<!doctype html><html><head><meta charset="utf-8"><title>Clash Rekt Bot - session replay</title>
+    page = f'''<!doctype html><html><head><meta charset="utf-8"><title>RaidNode - session replay</title>
 <style>body{{font:15px/1.5 system-ui,sans-serif;background:#0d1024;color:#e8eaf6;margin:0;padding:24px}}
 h1{{font-size:22px;margin:0 0 4px}}.s{{color:#9aa0c3;margin-bottom:20px}}
 article{{display:flex;gap:16px;background:#151a36;border:1px solid #262c55;border-radius:12px;padding:14px;margin-bottom:12px}}

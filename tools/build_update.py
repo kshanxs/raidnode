@@ -2,8 +2,8 @@
 
   python3 tools/build_update.py <tree> <out dir> [--notes FILE] [--repo OWNER/NAME] [--min-version V]
                                 [--base-url URL]
-      -> <out>/ClashRektBot-<version>-update.zip        the app's files + app_manifest.json
-         <out>/ClashRektBot-<version>-update.zip.sha256
+      -> <out>/RaidNode-<version>-update.zip        the app's files + app_manifest.json
+         <out>/RaidNode-<version>-update.zip.sha256
          <out>/latest.json                               what the app reads to find the update
 
   python3 tools/build_update.py --manifest-only <tree>
@@ -42,7 +42,7 @@ def build(tree, out, notes='', repo=None, min_version='2.1.0', base_url=None):
     repo = repo or engine.REPO
     files = engine.collect_files(tree)
     if 'VERSION' not in files or 'runtime/run_bot.py' not in files:
-        raise SystemExit('the tree does not look like Clash Rekt Bot (VERSION / runtime/run_bot.py missing)')
+        raise SystemExit('the tree does not look like RaidNode (VERSION / runtime/run_bot.py missing)')
     manifest = engine.build_manifest(tree, version, files)
     out.mkdir(parents=True, exist_ok=True)
     name = engine.PACKAGE_NAME.format(version=version)
@@ -64,7 +64,7 @@ def build(tree, out, notes='', repo=None, min_version='2.1.0', base_url=None):
     base = (base_url or f'https://github.com/{repo}/releases/download/v{version}').rstrip('/')
     latest = {
         'schema': 1,
-        'name': 'Clash Rekt Bot',
+        'name': 'RaidNode',
         'version': version,
         'tag': f'v{version}',
         'released': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),

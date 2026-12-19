@@ -71,7 +71,7 @@ class TelegramRemote(threading.Thread):
     # ------------------------------------------------------------ commands
     def handle(self, chat_id, text):
         if not self.chat_id:
-            self.send(f'Your chat id is {chat_id}. Paste it into Clash Rekt Bot (Smart > Phone remote), '
+            self.send(f'Your chat id is {chat_id}. Paste it into RaidNode (Smart > Phone remote), '
                       'then send /status.', chat_id)
             return
         if str(chat_id) != self.chat_id:
@@ -184,7 +184,7 @@ def discord_test(cfg):
     _tested['url'] = url
 
     def go():
-        if discord_send(cfg, 'Clash Rekt Bot is connected to this channel.'):
+        if discord_send(cfg, 'RaidNode is connected to this channel.'):
             _log('Discord test message sent: check the channel')
             if not (cfg or {}).get('SMART_DISCORD_NOTIFY_ATTACKS'):
                 _log('Turn on "Discord message after every attack" to get a message after each battle')

@@ -1,4 +1,4 @@
-# crb/schema.py - how the settings catalogue is laid out in the Clash Rekt Bot UI.
+# crb/schema.py - how the settings catalogue is laid out in the RaidNode UI.
 #
 # Pages -> cards -> setting keys. Titles here are short, plain-language versions; the catalogue's
 # help text is shown under each title. Keys, kinds, ranges and scopes come from settings_catalog.
