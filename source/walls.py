@@ -7,6 +7,8 @@ import numpy as np
 import cv2
 from actions import click_point, click_point_raw, open_home_menu, close_home_menu, close_home_menu_and_reset
 import fixed_points as fp
+import smart
+from smart.consensus import consensus_frames, read_with_consensus
 
 MAX_SCROLLS = 8
 MAX_SEARCH_LOOPS = 11
@@ -473,7 +475,7 @@ def upgrade_walls(adb, vision, stats=None, cfg=None, pause_if_needed=None, villa
             continue
         if find_wall_entry(dev, v, pause_if_needed=pause, open_menu=open_menu,
                            want='gold' if use_gold else 'elixir'):
-            done = perform_wall_upgrade_new_ui(dev, v, st, use_gold=use_gold, use_elixir=not use_gold)
+            done = perform_wall_upgrade_new_ui(dev, v, st, use_gold=use_gold, use_elixir=not use_gold, cfg=cfg)
             if done == 'aborted':
                 close_menu()
                 return None
@@ -596,7 +598,7 @@ def select_wall_row_new_ui(dev, vision, wall_pos):
     return False
 
 
-def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_run=False):
+def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_run=False, cfg=None):
     """Add walls of the selected level while the total stays affordable, then upgrade them.
     Returns the number of walls upgraded (0 = none), or 'aborted'."""
     screen = vision.grab()
@@ -636,7 +638,22 @@ def perform_wall_upgrade_new_ui(dev, vision, stats, use_gold, use_elixir, dry_ru
         count -= 1
         guard += 1
         time.sleep(0.35)
-    if _ui_cost_red(vision, upgrade):
+    active_cfg = smart.config() if cfg is None else cfg
+    frames = consensus_frames(active_cfg)
+    if frames > 1:
+        is_red = read_with_consensus(
+            vision.grab,
+            lambda frame: _ui_cost_red(vision, upgrade, frame),
+            frames=frames,
+            min_agree=min(frames, (frames // 2) + 1),
+        )
+        if is_red is None:
+            print('[WALL]Cost affordability disagreed across frames, aborting without tapping')
+            return 'aborted'
+        if is_red:
+            print('[WALL]Total cost still red, aborting')
+            return 'aborted'
+    elif _ui_cost_red(vision, upgrade):
         print('[WALL]Total cost still red, aborting')
         return 'aborted'
     if dry_run:

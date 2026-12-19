@@ -18,6 +18,7 @@ import numpy as np
 
 from adb import swipe, tap
 from smart import planner
+from smart.consensus import consensus_frames, read_with_consensus
 
 BUILD_BUTTON = (1495, 800)
 MENU_CLOSE = (1572, 28)
@@ -238,7 +239,7 @@ def _free_count(vision, kind, screen=None):
     return None
 
 
-def _try_card(vision, screen, card, kind, dry_run, free_before=None):
+def _try_card(vision, screen, card, kind, dry_run, free_before=None, cfg=None):
     sig = _signature(screen, card)
     if sig in _state['skip_rows']:
         return False
@@ -253,15 +254,29 @@ def _try_card(vision, screen, card, kind, dry_run, free_before=None):
         time.sleep(0.6)
         return False
     import smart
-    if planner.block_hero_upgrade(smart.config(), vision, window):   # Smart page: no hero upgrades in a war
+    active_cfg = smart.config() if cfg is None else cfg
+    if planner.block_hero_upgrade(active_cfg, vision, window):   # Smart page: no hero upgrades in a war
         _close_window(vision)
         return False
-    confirm = _green_confirm(vision, window)
-    if not confirm:
-        _state['skip_rows'].add(sig)    # crafting station, max level, ... : skip this session
-        _log(f'{kind}: row at y={y1} has no affordable Confirm, window saved to {_save(window, "skip")}')
-        _close_window(vision)
-        return False
+    frames = consensus_frames(active_cfg)
+    if frames > 1:
+        confirm = read_with_consensus(
+            vision.grab,
+            lambda frame: _green_confirm(vision, frame),
+            frames=frames,
+            min_agree=min(frames, (frames // 2) + 1),
+        )
+        if not confirm:
+            _log(f'{kind}: row at y={y1} Confirm failed consensus across {frames} frames, closing without tapping')
+            _close_window(vision)
+            return False
+    else:
+        confirm = _green_confirm(vision, window)
+        if not confirm:
+            _state['skip_rows'].add(sig)    # crafting station, max level, ... : skip this session
+            _log(f'{kind}: row at y={y1} has no affordable Confirm, window saved to {_save(window, "skip")}')
+            _close_window(vision)
+            return False
     if dry_run:
         _log(f'{kind}: dry run, would confirm at {confirm}')
         _close_window(vision)
@@ -314,7 +329,7 @@ def run_tab(vision, cfg, kind, free=None, dry_run=False):
                 continue
             tried_y.add(key_y)
             free_before = None if dry_run else _free_count(vision, kind, screen)
-            if _try_card(vision, screen, card, kind, dry_run, free_before):
+            if _try_card(vision, screen, card, kind, dry_run, free_before, cfg=cfg):
                 started += 1
                 if dry_run or started >= min(free, MAX_PER_RUN):
                     close_menu(vision)
