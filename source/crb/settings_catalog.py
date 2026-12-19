@@ -231,6 +231,15 @@ SETTINGS = [
     _s('LOOTMAX_HUMANIZE', 'Vary every attack (human-like)', 'bool', True, P, 'Attack: 50% Loot Maxxing',
        'Randomises tap spots, spacing, sweep direction, hero sides and order, every pause and the exit point, so no two attacks look the same.',
        depends_on='LOOTMAX_ENABLED'),
+    _s('LOOTMAX_DYNAMIC_EXIT', 'Exit early when loot yield drops below pace', 'bool', False, P,
+       'Attack: 50% Loot Maxxing',
+       'After 1 star and the minimum battle time, end the battle early if live loot rate falls below '
+       'the Smart Economy pace (falls back to target damage + 1 star if unavailable).',
+       depends_on='LOOTMAX_ENABLED'),
+    _s('LOOTMAX_MIN_BATTLE_SECONDS', 'Minimum battle time before early exit (seconds)', 'int', 10, P,
+       'Attack: 50% Loot Maxxing',
+       'Minimum seconds to wait in battle before marginal-yield early exit can trigger.',
+       depends_on=['LOOTMAX_ENABLED', 'LOOTMAX_DYNAMIC_EXIT'], min=5, max=60, step=1),
 
     # ------------------------------------------------------------------ Pro Features page (hand-built boxes)
     _s('WAR_ATTACKS_ENABLED', 'Attack in Clan War and CWL (uses real war attacks)', 'bool', False, P, 'Pro Features: Clan War / CWL',
@@ -424,6 +433,9 @@ SETTINGS = [
        choices=[('list', 'List order'), ('cheapest', 'Cheapest'), ('priciest', 'Priciest')]),
     _s('SMART_WAR_AWARE_HEROES', 'No hero upgrades during a war', 'bool', False, P, 'Smart: Upgrade planner',
        'While the war button shows a countdown, upgrades of the King, Queen, Warden, Champion and Prince are left alone so the heroes can fight.'),
+    _s('SMART_OCR_CONSENSUS_FRAMES', 'OCR consensus frames before spending (1 = off)', 'int', 3, P, 'Smart: Upgrade planner',
+       'Number of screen grabs to check for agreement before tapping Upgrade on walls or buildings (1 disables the guard; 2-5 requires majority agreement).',
+       min=1, max=5, step=1),
     _s('SMART_TELEGRAM_ENABLED', 'Telegram remote', 'bool', False, P, 'Smart: Phone remote',
        'Control the bot from Telegram: /status, /screenshot, /start, /pause, /resume, /stop, /backoff 20, /summary. Sends status and screenshots to Telegram.'),
     _s('SMART_TELEGRAM_TOKEN', 'Bot token from @BotFather', 'text', '', P, 'Smart: Phone remote',
@@ -440,6 +452,11 @@ SETTINGS = [
        'Channel settings > Integrations > Webhooks > New webhook > Copy URL. Used for the messages below; commands stay in Telegram.'),
     _s('SMART_DISCORD_NOTIFY_ATTACKS', 'Discord message after every attack', 'bool', False, P, 'Smart: Phone remote',
        'Stars and loot of each attack, posted to the webhook above.'),
+    _s('SMART_NTFY_ENABLED', 'ntfy push alerts', 'bool', False, P, 'Smart: Phone remote',
+       'Send push notifications (with optional screenshot attachments) to an ntfy topic URL.'),
+    _s('SMART_NTFY_URL', 'ntfy topic URL (https://ntfy.sh/...)', 'text', '', P, 'Smart: Phone remote',
+       'Full http:// or https:// topic URL for ntfy push alerts, e.g. https://ntfy.sh/my-secret-topic.',
+       depends_on='SMART_NTFY_ENABLED'),
     _s('SMART_GOAL', 'e.g. at least 5k dark, stop after 3 hours, only play at night', 'text', '', P, 'Smart: Goals',
        'Describe what you want, then press "Turn goal into settings". Keyword rules turn it into setting changes that you confirm. Understands stopping points, wanted loot, play hours and the on/off switches; parts it does not understand are listed back.'),
     _s('SMART_REPLAY', 'Record a session replay', 'bool', False, P, 'Smart: Session replay',
@@ -564,6 +581,9 @@ SETTINGS = [
        'Port part of the ADB target; digits only.', widget='adb_port_input',
        saved_by='_save_emulator_global_settings (via _on_adb_port_changed)',
        notes='stored as a string; non-digit text ignored; must call adb.set_port (Q6, Q16)'),
+    _s('EMULATOR_TRANSPORT', 'Transport', 'choice', 'adb', G, 'Settings drawer (nav panel bottom)',
+       'Capture and input transport backend; scrcpy falls back to adb automatically if unavailable.',
+       choices=[('adb', 'ADB'), ('scrcpy', 'scrcpy (with ADB fallback)')]),
 ]
 
 # Keys that live in config files but have no control in the old UI (do not drop them on save).
