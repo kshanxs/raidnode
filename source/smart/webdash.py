@@ -315,6 +315,19 @@ def _cross_site_request(headers):
     return False
 
 
+class _UnsupportedMediaType(ValueError):
+    """Raised when a JSON endpoint receives a non-JSON Content-Type."""
+
+
+def _reject_json_constant(token):
+    raise ValueError(f'Unsupported JSON constant: {token}')
+
+
+def _is_json_content_type(raw_ct):
+    media = (raw_ct or '').split(';', 1)[0].strip().lower()
+    return media == 'application/json'
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'RaidNode'
 
@@ -350,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send_json(self, code, payload, headers=None):
         self._send(code, json.dumps(payload), 'application/json; charset=utf-8', headers=headers)
 
-    def _read_json_body(self, optional=False):
+    def _read_json_body(self, optional=False, require_json_ct=False):
         raw_len = self.headers.get('Content-Length')
         if not raw_len:
             if optional:
@@ -366,9 +379,11 @@ class Handler(BaseHTTPRequestHandler):
             if optional:
                 return {}
             raise ValueError('Empty request body')
+        if require_json_ct and not _is_json_content_type(self.headers.get('Content-Type', '')):
+            raise _UnsupportedMediaType('Content-Type must be application/json')
         raw = self.rfile.read(length)
         try:
-            data = json.loads(raw.decode('utf-8'))
+            data = json.loads(raw.decode('utf-8'), parse_constant=_reject_json_constant)
         except Exception as exc:
             raise ValueError('Invalid JSON payload') from exc
         if not isinstance(data, dict):
@@ -384,8 +399,8 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(raw_min, bool):
             raise ValueError('Invalid minutes')
         minutes = float(raw_min)
-        if not math.isfinite(minutes):
-            raise ValueError('Invalid minutes')
+        if not math.isfinite(minutes) or minutes < 0:
+            raise ValueError('Minutes must be a non-negative finite number')
         return minutes
 
     def _route(self, method):
@@ -408,7 +423,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == 'POST' and path == '/api/login':
             try:
-                data = self._read_json_body(optional=False)
+                data = self._read_json_body(optional=False, require_json_ct=True)
+            except _UnsupportedMediaType as e:
+                return self._send_json(415, {'error': str(e)})
             except ValueError as e:
                 return self._send_json(400, {'error': str(e)})
             given = data.get('password', '')
@@ -455,7 +472,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == 'PATCH' and path == '/api/settings':
             try:
-                data = self._read_json_body(optional=False)
+                data = self._read_json_body(optional=False, require_json_ct=True)
+            except _UnsupportedMediaType as e:
+                return self._send_json(415, {'error': str(e)})
             except ValueError as e:
                 return self._send_json(400, {'error': str(e)})
             if set(data.keys()) == {'key', 'value'} and isinstance(data.get('key'), str):
