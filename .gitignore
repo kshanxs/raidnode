@@ -13,3 +13,7 @@ runtime/instances/
 .pytest_cache/
 .ruff_cache/
 
+
+# Homelab Docker stack: local settings (may hold secrets) and runtime data
+docker/.env
+docker/data/
