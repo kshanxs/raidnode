@@ -6,7 +6,7 @@
 | [Homelab guide](homelab.md) | Running RaidNode headless with ReDroid in Docker on a Linux server |
 | [Strategy presets](strategy_presets.md) | Upgrade order, ready-to-copy settings presets and the TH19 progression math |
 | [Plans](plans/) | Dated implementation plans |
-| [Screenshots](screenshots/) | Images used by the root README |
+| [Screenshots](screenshots/) | Screenshots of the desktop app screens |
 
 Plans:
 
