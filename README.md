@@ -27,6 +27,7 @@
   <a href="#capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#web-console--security">Security</a> &nbsp;·&nbsp;
   <a href="docs/HOMELAB.md">Homelab Guide</a> &nbsp;·&nbsp;
+  <a href="docs/strategy_presets.md">Strategy Presets</a> &nbsp;·&nbsp;
   <a href="#credits--attribution">Credits</a>
 </p>
 
