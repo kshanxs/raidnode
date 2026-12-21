@@ -26,7 +26,7 @@
   <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
   <a href="#capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#web-console--security">Security</a> &nbsp;·&nbsp;
-  <a href="docs/HOMELAB.md">Homelab Guide</a> &nbsp;·&nbsp;
+  <a href="docs/homelab.md">Homelab Guide</a> &nbsp;·&nbsp;
   <a href="docs/strategy_presets.md">Strategy Presets</a> &nbsp;·&nbsp;
   <a href="#credits--attribution">Credits</a>
 </p>
@@ -101,7 +101,7 @@ flowchart LR
 
 ### 1. Docker Compose on a Linux Homelab
 
-Full host setup (`binder_linux` / `binderfs`, `libhoudini` + GApps ReDroid image notes, one-time Play Store login via `scrcpy`, and KVM fallback) lives in **[`docs/HOMELAB.md`](docs/HOMELAB.md)**.
+Full host setup (`binder_linux` / `binderfs`, `libhoudini` + GApps ReDroid image notes, one-time Play Store login via `scrcpy`, and KVM fallback) lives in **[`docs/homelab.md`](docs/homelab.md)**.
 
 ```bash
 cp docker/.env.example docker/.env
